@@ -25,6 +25,22 @@ A ResNet-18 classifier will recognize a hand pose in each webcam frame and retur
 | `reset` | Restore the initial view |
 | `no_command` | Keep the current view unchanged |
 
+## Proposed repository structure
+
+```text
+gesture-controlled-3d-reconstruction/
+├── data/              # Object photos, gesture images, labels and dataset splits
+├── reconstruction/    # Feature matching, camera geometry and mesh generation
+├── gestures/          # Gesture preprocessing, training and live recognition
+├── models/            # Trained models and weights
+├── results/           # Reconstructed meshes, predictions, metrics and figures
+├── app/               # Interactive 3D viewer and gesture controls
+├── docs/              # Project documentation, report and presentation
+├── requirements.txt   # Python dependencies
+├── .gitignore
+└── README.md
+```
+
 ## Evaluation
 
 The reconstruction experiments will compare SIFT and ORB feature matching and measure the effect of RANSAC on reconstruction. Results will include reconstruction success on unseen objects, reprojection error, and mesh quality.
