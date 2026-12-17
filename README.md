@@ -41,6 +41,18 @@ gesture-controlled-3d-reconstruction/
 └── README.md
 ```
 
+## Surface reconstruction (R3)
+
+`reconstruction/surface` turns R2's point cloud and camera poses into a cleaned point cloud, a mesh that opens in any 3D viewer (`.ply`, `.obj`, `.glb`), side-by-side photo/mesh figures and a quality report. The report covers triangle counts, watertightness, artifacts, and missing or distorted areas routed back to R1 and R2.
+
+```bash
+pip install -r requirements.txt
+python -m reconstruction.surface synthetic --out data/reconstruction/synthetic   # stand-in data
+python -m reconstruction.surface run --data data/reconstruction/synthetic --out results/reconstruction/synthetic
+```
+
+The input format, method, metrics and results are described in [docs/r3-surface-reconstruction.md](docs/r3-surface-reconstruction.md). The latest synthetic report is [results/reconstruction/synthetic/report.md](results/reconstruction/synthetic/report.md).
+
 ## Evaluation
 
 The reconstruction experiments will compare SIFT and ORB feature matching and measure the effect of RANSAC on reconstruction. Results will include reconstruction success on unseen objects, reprojection error, and mesh quality.

@@ -1,0 +1,6 @@
+object,status,grade,failed_stage,raw_points,clean_points,triangles,vertices,watertight,holes,components,non_manifold_edges,fscore,precision,recall,unsupported_area_pct,silhouette_iou,artifacts,flags_R1,flags_R2,views_registered,views_total,seconds,error
+blob,success,good,,25500,25014,37588,18796,True,0,1,0,0.983,0.974,0.993,1.2,0.994,0,1,0,24,24,2.31,
+noisy,success,fair,,30000,25667,28864,14434,True,0,1,0,0.691,0.992,0.53,0.0,0.98,2,0,3,24,24,2.8,
+one_sided,success,fair,,25500,25008,36268,18136,True,0,1,0,0.859,0.771,0.969,18.5,0.972,1,1,1,11,11,2.36,
+ring,success,good,,25500,25013,35764,17882,True,0,1,0,0.977,0.964,0.99,1.4,0.993,0,1,0,24,24,2.1,
+too_sparse,failed,,clean,300,,,,,,,,,,,,,0,0,0,3,3,0.0,ReconstructionError: too few points from R2: 300 < 500

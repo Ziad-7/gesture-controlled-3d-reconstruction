@@ -1,0 +1,224 @@
+{
+  "object": "noisy",
+  "status": "success",
+  "stage": "done",
+  "error": null,
+  "raw_points": 30000,
+  "views_total": 24,
+  "views_registered": 24,
+  "coordinate_system": {
+    "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+    "units": "synthetic units (object about 2 units wide)",
+    "up_axis": "+z",
+    "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+  },
+  "cleaning": {
+    "spacing": 0.029511848462859293,
+    "points_out": 25667,
+    "steps": [
+      {
+        "step": "duplicates",
+        "before": 30000,
+        "removed": 0
+      },
+      {
+        "step": "statistical_outliers",
+        "before": 30000,
+        "removed": 3244
+      },
+      {
+        "step": "small_clusters",
+        "before": 26756,
+        "removed": 1089
+      }
+    ]
+  },
+  "clean_points": 25667,
+  "normals": {
+    "normal_k": 96,
+    "roughness_ratio": 0.8360873063257281,
+    "orientation": "camera_visibility_patches",
+    "patches": 24,
+    "unseen_patches": 4
+  },
+  "meshing": {
+    "voxel_size": 0.03603264384382353,
+    "iso_value": -808.353759765625,
+    "resolution": 128,
+    "method": "poisson",
+    "removed_components": 0,
+    "trimmed_faces": 0,
+    "flipped_orientation": false
+  },
+  "outputs": [
+    "cleaned_point_cloud.ply",
+    "mesh.ply",
+    "mesh.obj",
+    "mesh.glb"
+  ],
+  "grade": "fair",
+  "quality": {
+    "vertices": 14434,
+    "triangles": 28864,
+    "watertight": true,
+    "winding_consistent": true,
+    "euler_number": 2,
+    "components": 1,
+    "holes": 0,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "degenerate_triangles": 0,
+    "spike_edges": 0,
+    "surface_area": 12.815263394346434,
+    "volume": 3.7621792024072414,
+    "bbox_extent": [
+      1.9354708883942742,
+      1.4987278182367834,
+      2.646112047622945
+    ],
+    "spacing": 0.029511848462859293,
+    "tau": 0.059023696925718586,
+    "accuracy": {
+      "mean": 0.8938992125808805,
+      "median": 0.8711469528514554,
+      "p95": 1.461203398140167
+    },
+    "completeness": {
+      "mean": 2.2621964882093972,
+      "median": 1.871800646237147,
+      "p95": 5.623270317752141
+    },
+    "precision": 0.99212,
+    "recall": 0.530330774925001,
+    "fscore": 0.6911905160868157,
+    "unsupported_area_fraction": 0.0,
+    "roughness_ratio": 0.8360873063257281,
+    "silhouette_iou": 0.9797781155992362
+  },
+  "artifacts": [
+    "47% of points are farther than tau from the mesh (thin parts smoothed away or shape distorted)",
+    "noisy point cloud: median plane-fit residual is 0.84x the point spacing"
+  ],
+  "flags": [
+    {
+      "type": "distorted",
+      "target": "R2",
+      "centroid": [
+        -0.0055689988375674905,
+        0.010254938862436483,
+        0.02826611748260734
+      ],
+      "size": 6251.0,
+      "size_unit": "points",
+      "views_seeing": [
+        "noisy_view_000",
+        "noisy_view_001",
+        "noisy_view_002",
+        "noisy_view_003",
+        "noisy_view_004",
+        "noisy_view_005",
+        "noisy_view_006",
+        "noisy_view_007",
+        "noisy_view_008",
+        "noisy_view_009",
+        "noisy_view_010",
+        "noisy_view_011",
+        "noisy_view_012",
+        "noisy_view_013",
+        "noisy_view_014",
+        "noisy_view_015",
+        "noisy_view_016",
+        "noisy_view_017",
+        "noisy_view_018",
+        "noisy_view_019",
+        "noisy_view_020",
+        "noisy_view_021",
+        "noisy_view_022",
+        "noisy_view_023"
+      ],
+      "message": "seen by 24 views but points disagree with the surface; check poses / triangulation for these views"
+    },
+    {
+      "type": "distorted",
+      "target": "R2",
+      "centroid": [
+        -0.009933378495597011,
+        0.015528419572178263,
+        0.03580083120515333
+      ],
+      "size": 5788.0,
+      "size_unit": "points",
+      "views_seeing": [
+        "noisy_view_000",
+        "noisy_view_001",
+        "noisy_view_002",
+        "noisy_view_003",
+        "noisy_view_004",
+        "noisy_view_005",
+        "noisy_view_006",
+        "noisy_view_007",
+        "noisy_view_008",
+        "noisy_view_009",
+        "noisy_view_010",
+        "noisy_view_011",
+        "noisy_view_012",
+        "noisy_view_013",
+        "noisy_view_014",
+        "noisy_view_015",
+        "noisy_view_016",
+        "noisy_view_017",
+        "noisy_view_018",
+        "noisy_view_019",
+        "noisy_view_020",
+        "noisy_view_021",
+        "noisy_view_022",
+        "noisy_view_023"
+      ],
+      "message": "seen by 24 views but points disagree with the surface; check poses / triangulation for these views"
+    },
+    {
+      "type": "noisy",
+      "target": "R2",
+      "centroid": [
+        0.005248112539600495,
+        0.010182385570819383,
+        -0.03187949835952023
+      ],
+      "size": 4953.0,
+      "size_unit": "points",
+      "views_seeing": [
+        "noisy_view_000",
+        "noisy_view_001",
+        "noisy_view_002",
+        "noisy_view_003",
+        "noisy_view_004",
+        "noisy_view_005",
+        "noisy_view_006",
+        "noisy_view_007",
+        "noisy_view_008",
+        "noisy_view_009",
+        "noisy_view_010",
+        "noisy_view_011",
+        "noisy_view_012",
+        "noisy_view_013",
+        "noisy_view_014",
+        "noisy_view_015",
+        "noisy_view_016",
+        "noisy_view_017",
+        "noisy_view_018",
+        "noisy_view_019",
+        "noisy_view_020",
+        "noisy_view_021",
+        "noisy_view_022",
+        "noisy_view_023"
+      ],
+      "message": "seen by 24 views but noisy triangulation; check reprojection error / RANSAC threshold for these views"
+    }
+  ],
+  "figures": [
+    "side_by_side_noisy_view_000.png",
+    "side_by_side_noisy_view_023.png",
+    "turntable.png"
+  ],
+  "seconds": 2.8
+}
