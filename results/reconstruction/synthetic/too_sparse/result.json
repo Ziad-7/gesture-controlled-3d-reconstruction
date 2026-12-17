@@ -1,0 +1,17 @@
+{
+  "object": "too_sparse",
+  "status": "failed",
+  "stage": "clean",
+  "error": "ReconstructionError: too few points from R2: 300 < 500",
+  "raw_points": 300,
+  "views_total": 3,
+  "views_registered": 3,
+  "coordinate_system": {
+    "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+    "units": "synthetic units (object about 2 units wide)",
+    "up_axis": "+z",
+    "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+  },
+  "explanation": "R2 delivered too few 3D points: usually too few matches (texture-less, reflective or blurred photos) or most views failed to register.",
+  "seconds": 0.0
+}
