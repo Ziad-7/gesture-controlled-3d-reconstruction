@@ -1,0 +1,38 @@
+# Gesture-Controlled 3D Reconstruction
+
+A computer vision project for reconstructing a 3D object from photographs and exploring it with hand gestures captured by a webcam.
+
+For example, a set of overlapping photos of a shoe provides the different views needed to estimate its shape. Once the mesh is built, the viewer will let you turn the shoe, zoom in on a detail, or return to the original view without touching the keyboard.
+
+## How it works
+
+### From photos to a 3D mesh
+
+The input is a set of 20–40 overlapping photographs taken from different positions around a stationary object. The reconstruction pipeline matches recognizable details across images and uses those matches to estimate where the camera was for each shot.
+
+Triangulation places the matched details in 3D space, producing a point cloud. Surface reconstruction then turns the cloud into an approximate mesh. The exported mesh can be reused across viewing sessions.
+
+### From webcam frames to controls
+
+A ResNet-18 classifier will recognize a hand pose in each webcam frame and return a command and a score. The viewer will apply the command to the displayed mesh.
+
+| Command | Viewer behavior |
+| --- | --- |
+| `rotate_left` | Turn the object left |
+| `rotate_right` | Turn the object right |
+| `zoom_in` | Move closer to the object |
+| `zoom_out` | Move farther away |
+| `reset` | Restore the initial view |
+| `no_command` | Keep the current view unchanged |
+
+## Evaluation
+
+The reconstruction experiments will compare SIFT and ORB feature matching and measure the effect of RANSAC on reconstruction. Results will include reconstruction success on unseen objects, reprojection error, and mesh quality.
+
+The gesture experiments will compare ResNet-18 with a HOG + SVM baseline on the same held-out images. Accuracy, macro-F1, and confusion matrices will show which gestures are easiest to distinguish. Live tests will measure response time and unintended commands.
+
+## Limitations
+
+Reflective or textureless surfaces can make the same detail difficult to identify across photographs. Areas missing from the photos may appear as holes or estimated surfaces in the mesh. Gesture recognition can also be affected by lighting, clutter, and partially hidden hands.
+
+Developed for CSE 353 · Computer Vision.
