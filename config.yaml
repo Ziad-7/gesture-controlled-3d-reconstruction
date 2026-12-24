@@ -1,0 +1,15 @@
+# Image preprocessing
+max_image_size: 1200
+apply_contrast_enhancement: false
+apply_denoising: false
+
+# Feature extraction
+sift_features: 3000
+orb_features: 3000
+
+# Feature matching
+sift_ratio_threshold: 0.75
+orb_ratio_threshold: 0.75
+
+# Visualization
+max_display_matches: 50
