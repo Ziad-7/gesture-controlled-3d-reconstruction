@@ -1,0 +1,38 @@
+{
+  "vertices": 17882,
+  "triangles": 35764,
+  "watertight": true,
+  "winding_consistent": true,
+  "euler_number": 0,
+  "components": 1,
+  "holes": 0,
+  "boundary_edges": 0,
+  "non_manifold_edges": 0,
+  "degenerate_triangles": 0,
+  "spike_edges": 0,
+  "surface_area": 11.784062374576845,
+  "volume": 1.7593391661316142,
+  "bbox_extent": [
+    2.6008667426591003,
+    1.5908001753229155,
+    2.3017800001729247
+  ],
+  "spacing": 0.014530787909894758,
+  "tau": 0.029061575819789517,
+  "accuracy": {
+    "mean": 1.067621071080741,
+    "median": 0.9276991145107558,
+    "p95": 1.80567724719165
+  },
+  "completeness": {
+    "mean": 0.7532855816018259,
+    "median": 0.6742464996457463,
+    "p95": 1.5333251570232314
+  },
+  "precision": 0.96362,
+  "recall": 0.9903250309838884,
+  "fscore": 0.9767900234902396,
+  "unsupported_area_fraction": 0.014478334929789467,
+  "roughness_ratio": 0.5871639880570894,
+  "silhouette_iou": 0.9933935147565558
+}

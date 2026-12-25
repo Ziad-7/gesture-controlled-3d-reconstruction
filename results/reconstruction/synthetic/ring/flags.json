@@ -1,0 +1,15 @@
+[
+  {
+    "type": "missing",
+    "target": "R1",
+    "centroid": [
+      0.008888605205941294,
+      -0.48488190641546614,
+      -1.09991847626978
+    ],
+    "size": 0.17061360189265373,
+    "size_unit": "area",
+    "views_seeing": [],
+    "message": "seen by only 0 view(s); photograph this side of the object"
+  }
+]
