@@ -87,6 +87,7 @@ class ObjectInput:
     colors: np.ndarray | None
     cameras: list[Camera] = field(default_factory=list)
     coordinate_system: dict = field(default_factory=dict)
+    views_total: int = 0
 
 
 def find_point_cloud(object_dir: Path) -> Path:
@@ -225,6 +226,12 @@ def load_cameras(path: Path, object_dir: Path | None = None) -> tuple[list[Camer
     ``views`` is accepted as an alias of ``cameras``. ``R``/``t`` map world to
     camera coordinates. A camera ``center`` may be given instead of ``t``.
     """
+    cameras, frame, _ = _read_views(path, object_dir)
+    return cameras, frame
+
+
+def _read_views(path: Path, object_dir: Path | None = None) -> tuple[list[Camera], dict, int]:
+    """Include failed registrations in the attempted view count without fabricating poses."""
     path = Path(path)
     object_dir = Path(object_dir) if object_dir else path.parent
     with open(path, encoding="utf-8") as fh:
@@ -266,7 +273,7 @@ def load_cameras(path: Path, object_dir: Path | None = None) -> tuple[list[Camer
                 registered=registered,
             )
         )
-    return cameras, payload.get("coordinate_system", {})
+    return cameras, payload.get("coordinate_system", {}), len(entries)
 
 
 def save_cameras(
@@ -304,8 +311,9 @@ def load_object(object_dir: Path) -> ObjectInput:
     cameras: list[Camera] = []
     coordinate_system: dict = {}
     cameras_path = object_dir / "cameras.json"
+    views_total = 0
     if cameras_path.exists():
-        cameras, coordinate_system = load_cameras(cameras_path, object_dir)
+        cameras, coordinate_system, views_total = _read_views(cameras_path, object_dir)
     return ObjectInput(
         name=object_dir.name,
         root=object_dir,
@@ -313,6 +321,7 @@ def load_object(object_dir: Path) -> ObjectInput:
         colors=colors,
         cameras=cameras,
         coordinate_system=coordinate_system,
+        views_total=views_total,
     )
 
 

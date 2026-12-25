@@ -204,3 +204,17 @@ def test_unseen_side_is_flagged_for_r1(demo_run):
     flags = json.loads((out / "one_sided" / "flags.json").read_text(encoding="utf-8"))
     assert any(f["target"] == "R1" and f["type"] == "missing" for f in flags)
     assert results["ring"]["grade"] in {"good", "fair"}
+
+
+def test_missing_pose_counts_as_attempted_view(tmp_path):
+    from reconstruction.surface.pipeline import run_object
+
+    source = tmp_path / "example"
+    source.mkdir()
+    np.savez(source / "point_cloud.npz", points=sphere_points(20))
+    registered = dict(K=np.eye(3).tolist(), R=np.eye(3).tolist(), t=[0, 0, 0], width=640, height=480)
+    missing = dict(image="failed.jpg", registered=False)
+    (source / "cameras.json").write_text(json.dumps({"cameras": [registered, missing]}))
+    result = run_object(source, tmp_path / "out")
+    assert result["views_registered"] == 1
+    assert result["views_total"] == 2

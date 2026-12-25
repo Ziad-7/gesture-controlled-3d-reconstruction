@@ -137,7 +137,7 @@ def run_object(object_dir: Path, out_dir: Path, settings: Settings | None = None
     try:
         obj = load_object(object_dir)
         result["raw_points"] = len(obj.points)
-        result["views_total"] = len(obj.cameras)
+        result["views_total"] = obj.views_total
         result["views_registered"] = sum(c.registered for c in obj.cameras)
         result["coordinate_system"] = obj.coordinate_system
 
