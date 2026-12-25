@@ -34,9 +34,8 @@ SIFT camera fitting uses all accepted scene tracks. The pixel errors below are m
 
 The default-resolution keyboard trial fell below R3's 500-point minimum after cleaning. Increasing feature resolution helped density but hurt independent geometric consistency. In the high-resolution run, manually marked left and right front rim corners had leave-one-view-out median errors of 71.2 and 13.7 original pixels. Rounded edges make these approximate landmarks. Check intrinsics, track drift and pose accuracy before using this cloud for measurements.
 
-The figurine trial used all 65 photographs and locally estimated masks. Some segmentation errors remain around reflections, the background and thin arms. R3's current loader skips missing poses, so its own summary lists only the 49 registered views. The other 16 filenames are recorded by R2.
+The figurine trial used all 65 photographs and locally estimated masks. Some segmentation errors remain around reflections, the background and thin arms. R3 reports 49 registered views out of 65 attempted. R2 lists the 16 failed filenames.
 
 For DTU scan 24, a similarity alignment to reference cameras yielded a median center error of 0.589 reference units and median rotation error of 0.087 degrees. Reference poses were excluded from estimation. No independent manual landmarks were supplied for scan 24 or the figurine.
 
 All three meshes had holes. These sparse landmarks are useful for pose and integration experiments. Denser surface observations, improved calibration and manually checked silhouettes are needed before claiming faithful mesh recovery.
-

@@ -60,3 +60,4 @@ data/objects/keyboard/masks/
 # Personal workspace and interrupted R2 staging directories
 /personal/
 /data/reconstruction/tmp*/
+/results/jobs/

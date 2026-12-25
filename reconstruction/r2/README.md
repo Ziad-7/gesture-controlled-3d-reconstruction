@@ -63,7 +63,7 @@ Optional independent annotations use one JSON file per object. Each landmark map
 
 ## Output for R3
 
-Each `data/reconstruction/objects/<name>/` contains `point_cloud.npz` with N × 3 points, RGB in [0,1] and track IDs, `cameras.json`, `images/` and optional `masks/`. Camera coordinates are R @ X + t, with x right, y down and z forward. The camera center is -R.T @ t. Original-resolution images and intrinsics are exported together. Known distortion is removed from both images and masks. Unregistered views have no invented pose. The R3 loader skips these, so use R2's report for the original denominator. One initial camera baseline is one scene unit. No absolute metric scale is implied.
+Each `data/reconstruction/objects/<name>/` contains `point_cloud.npz` with N × 3 points, RGB in [0,1] and track IDs, `cameras.json`, `images/` and optional `masks/`. Camera coordinates are R @ X + t, with x right, y down and z forward. The camera center is -R.T @ t. Original-resolution images and intrinsics are exported together. Known distortion is removed from both images and masks. Unregistered views have no invented pose. R3 counts these attempts in views_total and skips them when rendering. One initial camera baseline is one scene unit. No absolute metric scale is implied.
 
 The CLI archives previous R2 handoffs in a sibling `previous/` directory. A failed fit leaves no new cloud. Use a separate output root for experiments. With R3 installed from its branch, run
 
@@ -79,4 +79,3 @@ python run_r2.py keyboard --results results/r2/highres --landmarks reconstructio
 ```
 
 This stage produces sparse feature geometry. Smooth surfaces, occlusion, highlights and repeated patterns can leave holes or wrong points. Review independent checks and mesh diagnostics before using a result as a model.
-
