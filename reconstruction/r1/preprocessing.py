@@ -2,7 +2,26 @@ import cv2
 import os
 
 
-def load_images(folder_path):
+def select_views(image_names, max_views):
+    total_images = len(image_names)
+
+    if max_views == 0 or max_views >= total_images:
+        return image_names
+
+    if max_views < 2:
+        raise ValueError("At least two views are required")
+
+    selected_names = []
+    step = (total_images - 1) / (max_views - 1)
+
+    for i in range(max_views):
+        index = round(i * step)
+        selected_names.append(image_names[index])
+
+    return selected_names
+
+
+def load_images(folder_path, max_views=0):
     images = []
     image_names = []
 
@@ -12,9 +31,16 @@ def load_images(folder_path):
     for i in range(len(files)):
         filename = files[i]
 
-        if not filename.lower().endswith((".jpg", ".jpeg", ".png")):
-            continue
+        if filename.lower().endswith((".jpg", ".jpeg", ".png")):
+            image_names.append(filename)
 
+    if len(image_names) < 2:
+        raise ValueError("At least two images are required")
+
+    image_names = select_views(image_names, max_views)
+
+    for i in range(len(image_names)):
+        filename = image_names[i]
         image_path = os.path.join(folder_path, filename)
         image = cv2.imread(image_path)
 
@@ -22,10 +48,6 @@ def load_images(folder_path):
             raise ValueError("Cannot read image: " + filename)
 
         images.append(image)
-        image_names.append(filename)
-
-    if len(images) < 2:
-        raise ValueError("At least two images are required")
 
     return images, image_names
 
