@@ -96,3 +96,43 @@ def preprocess_images(images, config):
         scale_factors.append((scale_x, scale_y))
 
     return resized_images, gray_images, scale_factors
+
+
+def load_masks(mask_folder, image_names):
+    masks = []
+
+    for i in range(len(image_names)):
+        image_name = image_names[i]
+        name = os.path.splitext(image_name)[0]
+        image_id = int(name)
+        mask_name = str(image_id).zfill(3) + ".png"
+        mask_path = os.path.join(mask_folder, mask_name)
+        mask = cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE)
+
+        if mask is None:
+            raise ValueError("Cannot read mask: " + mask_name)
+
+        masks.append(mask)
+
+    return masks
+
+
+def resize_masks(masks, resized_images):
+    resized_masks = []
+
+    if len(masks) != len(resized_images):
+        raise ValueError("Image and mask counts do not match")
+
+    for i in range(len(masks)):
+        height = resized_images[i].shape[0]
+        width = resized_images[i].shape[1]
+
+        mask = cv2.resize(
+            masks[i],
+            (width, height),
+            interpolation=cv2.INTER_NEAREST
+        )
+
+        resized_masks.append(mask)
+
+    return resized_masks
