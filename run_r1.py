@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import yaml
@@ -10,6 +11,15 @@ def load_config():
         config = yaml.safe_load(file)
 
     return config
+
+
+def load_splits():
+    path = os.path.join("data", "objects", "splits.json")
+
+    with open(path, "r") as file:
+        splits = json.load(file)
+
+    return splits
 
 
 def process_object(object_name, config):
@@ -65,6 +75,9 @@ def main():
         print("Example: python run_r1.py scan24")
         print("Example: python run_r1.py dtu")
         print("Example: python run_r1.py all")
+        print("Example: python run_r1.py development")
+        print("Example: python run_r1.py validation")
+        print("Example: python run_r1.py test")
         return 1
 
     object_name = sys.argv[1]
@@ -84,6 +97,10 @@ def main():
 
     elif object_name == "dtu":
         objects = dtu_objects
+
+    elif object_name in ["development", "validation", "test"]:
+        splits = load_splits()
+        objects = splits[object_name]
 
     else:
         if object_name not in dtu_objects and object_name not in custom_objects:
