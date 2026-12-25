@@ -1,0 +1,35 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Jupyter Notebook temporary files
+.ipynb_checkpoints/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local environment variables
+.env
+
+# Temporary files
+*.tmp
+*.log
+
+
+# DTU datasets
+data/dtu/
+data/objects/scan*/
+
+# Generated reconstruction results
+results/r1/scan*/

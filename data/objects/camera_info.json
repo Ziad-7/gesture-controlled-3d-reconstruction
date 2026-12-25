@@ -1,0 +1,15 @@
+{
+    "keyboard": {
+        "camera_make": "Samsung",
+        "camera_model": "Galaxy S23 Ultra",
+        "focal_length_mm": 6.3,
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3,
+        "camera_matrix": null,
+        "distortion_coefficients": null
+    }
+}

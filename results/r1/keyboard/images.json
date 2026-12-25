@@ -1,0 +1,112 @@
+[
+    {
+        "image_id": 0,
+        "filename": "1.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 1,
+        "filename": "10.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 2,
+        "filename": "11.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 3,
+        "filename": "2.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 4,
+        "filename": "3.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 5,
+        "filename": "4.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 6,
+        "filename": "5.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 7,
+        "filename": "6.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 8,
+        "filename": "7.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 9,
+        "filename": "8.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    },
+    {
+        "image_id": 10,
+        "filename": "9.jpeg",
+        "original_width": 3000,
+        "original_height": 4000,
+        "processed_width": 900,
+        "processed_height": 1200,
+        "scale_x": 0.3,
+        "scale_y": 0.3
+    }
+]
