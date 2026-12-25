@@ -1,164 +1,188 @@
 # R1 - Feature Extraction and Matching
 
-This module prepares object photographs, extracts local features,
-matches them across different viewpoints and exports the corresponding
-pixel coordinates for 3D reconstruction.
+R1 prepares object photographs, extracts SIFT and ORB features, matches them across viewpoints and exports corresponding pixel coordinates for R2.
 
-## Installation
+## 1. Installation
 
-Install the dependencies from the repository root.
+Run all commands from the repository root.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Running R1
+## 2. Dataset
 
-Place the photographs of each object in a separate directory
-inside data/objects/.
-
-To process the keyboard dataset, run
+R1 supports the DTU Multi-View Stereo dataset and custom photographs.
+Download the five selected DTU scans locally.
 
 ```bash
-python run_r1.py keyboard
+python download_dataset.py
 ```
 
-To process all available objects, run
+Git excludes the downloaded photos, masks and camera archives. Each teammate needs a local copy under `data/dtu/<scan>/`.
+
+### Sources
+
+- [DTU Multi-View Stereo dataset](https://roboimagedata.compute.dtu.dk/?page_id=36)
+- [Hugging Face mirror used by the download script](https://huggingface.co/datasets/turandai/gaussian-surfels-dtu)
+
+Jensen et al., *Large Scale Multi-view Stereopsis Evaluation*, CVPR 2014.
+
+### Dataset splits
+
+| Split | Objects |
+|---|---|
+| Development | scan24, scan37, scan40 |
+| Validation | scan55 |
+| Test | scan65 |
+
+The keyboard is an additional development example outside the formal DTU splits.
+
+## 3. Execution
+
+Start with a single scan. Choose one command per run.
 
 ```bash
+python run_r1.py scan24
+python run_r1.py development
+python run_r1.py validation
+python run_r1.py test
+python run_r1.py dtu
+python run_r1.py keyboard
 python run_r1.py all
 ```
 
-## Implementation
+Both `dtu` and `all` include the test scan. Use `development` while tuning.
+The `all` command also processes custom objects.
+
+## 4. Implementation
 
 | File | Responsibility |
-|------|----------------|
-| preprocessing.py | Image loading, resizing and grayscale conversion |
+|---|---|
+| preprocessing.py | Image loading, view selection, resizing and masks |
 | features.py | SIFT and ORB feature extraction |
 | matching.py | KNN matching and Lowe's ratio test |
-| visualization.py | Keypoint and match visualization |
+| visualization.py | Keypoint and match visualizations |
 | evaluation.py | Matching statistics and inlier evaluation |
 | pipeline.py | Pipeline execution and exporting results |
 
-## Configuration
+## 5. Configuration
 
-Parameters can be modified in config.yaml.
+Parameters are stored in `config.yaml`.
 
 | Parameter | Default |
-|-----------|---------|
-| Maximum image dimension | 1200 pixels |
-| SIFT feature limit | 3000 |
-| ORB feature limit | 3000 |
-| SIFT ratio threshold | 0.75 |
-| ORB ratio threshold | 0.75 |
-| Contrast enhancement | Disabled |
-| Denoising | Disabled |
+|---|---|
+| max_image_size | 1200 |
+| apply_contrast_enhancement | false |
+| apply_denoising | false |
+| sift_features | 3000 |
+| orb_features | 3000 |
+| sift_ratio_threshold | 0.75 |
+| orb_ratio_threshold | 0.75 |
+| max_display_matches | 50 |
+| use_masks | true |
+| max_views | 36 |
 
-SIFT descriptors are matched using Euclidean distance.
-ORB descriptors are matched using Hamming distance.
+Set `max_views` to zero to process all available DTU views.
+SIFT uses Euclidean distance and ORB uses Hamming distance.
+Both use brute-force KNN matching with k=2 followed by Lowe's ratio test.
 
-Both methods use KNN matching with k=2 followed by Lowe's ratio test.
+## 6. Output files
 
-## Output Files
+Each object has its own folder under `results/r1/<object_name>/`.
 
-Results are saved under results/r1/<object_name>/.
+- `images.json` records image metadata and camera IDs.
+- `comparison.csv` contains matching statistics for each pair.
+- `SIFT/features/` and `ORB/features/` contain coordinates and descriptors.
+- `SIFT/matches/` and `ORB/matches/` contain correspondences.
+- `visualizations/` contains keypoint and match comparisons.
 
-- images.json contains image IDs, filenames and resize factors.
-- comparison.csv contains matching statistics.
-- SIFT/features/ contains SIFT coordinates and descriptors.
-- SIFT/matches/ contains SIFT correspondences.
-- ORB/features/ contains ORB coordinates and descriptors.
-- ORB/matches/ contains ORB correspondences.
-- visualizations/ contains keypoint and matching comparisons.
+Use the current images.json and comparison.csv to identify active views and pairs.
+Rerunning with fewer views can leave older NPZ files in the output folder.
 
-## Loading Results for R2
+## 7. R2 integration
 
-Image IDs are zero-based and follow the ordering recorded in
-images.json. Always check this file before selecting an image pair.
-
-For example, the current keyboard dataset assigns IDs 5 and 6
-to 4.jpeg and 5.jpeg respectively.
+### Loading matched coordinates
 
 ```python
 import numpy as np
 
-path = "results/r1/keyboard/SIFT/matches/5_6.npz"
-
+path = "results/r1/scan24/SIFT/matches/0_1.npz"
 data = np.load(path)
 
 image1 = int(data["image1"])
 image2 = int(data["image2"])
-
 points1 = data["points1"]
 points2 = data["points2"]
-
 query_indices = data["query_indices"]
 train_indices = data["train_indices"]
-
 distances = data["distances"]
 
 data.close()
 ```
 
-## Match File Format
+### Match file format
 
 | Variable | Shape | Description |
-|----------|-------|-------------|
-| image1 | Scalar | First image ID |
-| image2 | Scalar | Second image ID |
-| points1 | (N, 2) | Coordinates in the first image |
-| points2 | (N, 2) | Coordinates in the second image |
-| query_indices | (N,) | Feature IDs in the first image |
-| train_indices | (N,) | Feature IDs in the second image |
+|---|---|---|
+| image1 | Scalar | First local image ID |
+| image2 | Scalar | Second local image ID |
+| points1 | (N, 2) | First image coordinates |
+| points2 | (N, 2) | Second image coordinates |
+| query_indices | (N,) | First image feature IDs |
+| train_indices | (N,) | Second image feature IDs |
 | distances | (N,) | Descriptor distances |
 
-N represents the number of matches surviving the ratio test.
+N is the number of matches surviving the ratio test.
+Keep corresponding rows aligned during geometric verification.
 
-Row i in points1 corresponds to row i in points2.
-The ordering must be preserved during geometric verification.
+### Loading camera information
 
-## Coordinate System
+Run this after the previous example in the same Python session.
 
-Coordinates are stored as (x, y) in pixels using the processed
-image resolution.
+```python
+import json
+import numpy as np
 
-The origin is the top-left corner.
+with open("results/r1/scan24/images.json", "r") as file:
+    images = json.load(file)
 
-The positive x-axis points right.
-The positive y-axis points downward.
+camera_id1 = images[image1]["camera_id"]
+camera_id2 = images[image2]["camera_id"]
 
-Original dimensions, processed dimensions and resize factors
-are available in images.json.
+cameras = np.load("data/dtu/scan24/cameras.npz")
+P1 = cameras["world_mat_" + str(camera_id1)]
+P2 = cameras["world_mat_" + str(camera_id2)]
+cameras.close()
+```
 
-Camera metadata is available in data/objects/camera_info.json.
+View selection changes local IDs. Always look up original DTU camera IDs in images.json.
 
-Camera intrinsics must be adjusted to the processed image
-resolution and orientation before reconstruction.
+### Coordinate system
 
-## RANSAC Integration
+Coordinates are (x, y) in processed pixels. The origin is the top-left corner.
+The x-axis points right and the y-axis points down.
 
-R1 exports matches after Lowe's ratio test.
+The default settings resize DTU images from 1600 × 1200 to 1200 × 900.
+Use the scale_x and scale_y values in images.json when adjusting camera intrinsics or projection matrices to the processed resolution.
 
-R2 is responsible for geometric verification using RANSAC,
-camera pose estimation and triangulation.
+The example loads raw 4 × 4 world matrices from the archive. Check the dataset conventions before using them for projection. Use reference poses to evaluate independently estimated camera poses.
 
-For the SIFT and ORB comparison, R2 should return one binary
-inlier mask per image pair and feature extraction method.
+## 8. RANSAC integration
 
-Each mask must preserve the original match ordering.
+R1 exports matches after the ratio test. R2 handles geometric verification, camera pose estimation and triangulation.
 
-- 1 indicates an inlier.
-- 0 indicates an outlier.
+Return one binary inlier mask per object, image pair and feature method.
+Preserve the original match order. A value of 1 marks an inlier and 0 marks an outlier.
 
-## Development Dataset Results
+## 9. Preliminary results
 
-The current keyboard dataset contains 11 photographs
-and 55 unique image pairs.
+Scan 24 with 36 selected views and object masks.
 
 | Metric | SIFT | ORB |
-|--------|------|-----|
-| Detected features | 18959 | 33000 |
-| Accepted matches | 3764 | 3057 |
-| Match retention rate | 4.02% | 1.85% |
+|---|---|---|
+| Detected features | 102385 | 107808 |
+| Image pairs | 630 | 630 |
+| Accepted matches | 73537 | 57258 |
 
-Final geometric verification results are pending R2 integration.
+Geometric verification results are pending R2 integration.
