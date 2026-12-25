@@ -25,3 +25,11 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.log
+
+
+# DTU datasets
+data/dtu/
+data/objects/scan*/
+
+# Generated reconstruction results
+results/r1/scan*/
