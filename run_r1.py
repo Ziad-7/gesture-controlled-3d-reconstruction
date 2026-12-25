@@ -13,62 +13,91 @@ def load_config():
 
 
 def process_object(object_name, config):
-    input_folder = os.path.join("data", "objects", object_name)
+    dtu_folder = os.path.join("data", "dtu", object_name)
+    custom_folder = os.path.join("data", "objects", object_name)
     output_folder = os.path.join("results", "r1", object_name)
 
-    if not os.path.isdir(input_folder):
-        print("Object folder does not exist:", input_folder)
+    if os.path.isdir(dtu_folder):
+        input_folder = dtu_folder
+        is_dtu = True
+    elif os.path.isdir(custom_folder):
+        input_folder = custom_folder
+        is_dtu = False
+    else:
+        print("Object does not exist:", object_name)
         return False
 
-    print("Processing object:", object_name)
-
-    run_pipeline(input_folder, output_folder, config)
-
-    print("Processing completed:", object_name)
+    print("Processing:", object_name)
+    run_pipeline(input_folder, output_folder, config, is_dtu)
+    print("Completed:", object_name)
     print("Results saved in:", output_folder)
 
     return True
+
+
+def get_objects(folder):
+    objects = []
+
+    if not os.path.isdir(folder):
+        return objects
+
+    files = os.listdir(folder)
+    files.sort()
+
+    for i in range(len(files)):
+        name = files[i]
+
+        if name.startswith("."):
+            continue
+
+        path = os.path.join(folder, name)
+
+        if os.path.isdir(path):
+            objects.append(name)
+
+    return objects
 
 
 def main():
     if len(sys.argv) != 2:
         print("Usage: python run_r1.py <object_name>")
         print("Example: python run_r1.py keyboard")
+        print("Example: python run_r1.py scan24")
+        print("Example: python run_r1.py dtu")
         print("Example: python run_r1.py all")
         return 1
 
     object_name = sys.argv[1]
     config = load_config()
-    objects_folder = os.path.join("data", "objects")
-
-    if not os.path.isdir(objects_folder):
-        print("Objects folder does not exist")
-        return 1
-
-    objects = os.listdir(objects_folder)
-    objects.sort()
+    dtu_objects = get_objects("data/dtu")
+    custom_objects = get_objects("data/objects")
+    objects = []
 
     if object_name == "all":
-        processed_count = 0
+        objects = dtu_objects.copy()
 
-        for i in range(len(objects)):
-            name = objects[i]
-            folder = os.path.join(objects_folder, name)
+        for i in range(len(custom_objects)):
+            name = custom_objects[i]
 
-            if os.path.isdir(folder):
-                process_object(name, config)
-                processed_count += 1
+            if name not in objects:
+                objects.append(name)
 
-        if processed_count == 0:
-            print("No object folders found")
-            return 1
+    elif object_name == "dtu":
+        objects = dtu_objects
 
     else:
-        if object_name not in objects:
+        if object_name not in dtu_objects and object_name not in custom_objects:
             print("Unknown object:", object_name)
             return 1
 
-        success = process_object(object_name, config)
+        objects.append(object_name)
+
+    if len(objects) == 0:
+        print("No datasets found")
+        return 1
+
+    for i in range(len(objects)):
+        success = process_object(objects[i], config)
 
         if not success:
             return 1
