@@ -4,6 +4,25 @@ A computer vision project for reconstructing a 3D object from photographs and ex
 
 For example, a set of overlapping photos of a shoe provides the different views needed to estimate its shape. Once the mesh is built, the viewer will let you turn the shoe, zoom in on a detail, or return to the original view without touching the keyboard.
 
+## Run the reconstruction backend
+
+From the repository root, use Python 3.10+ and install `requirements.txt`. For the included keyboard example, run `python -m reconstruction.r2.keyboard_masks` once if masks are missing. Then run this Python code from the same directory.
+
+```python
+from reconstruction.workflow import reconstruct
+
+result = reconstruct(
+    "keyboard",
+    config={"max_image_size": 2200, "sift_features": 8000},
+    on_stage=print,
+)
+print(result["status"], result["cloud"], result["mesh"])
+```
+
+For a UI, call this synchronous function in a worker process. It reports matching, geometry and surface stages. Each job gets a separate folder under `results/jobs/` and a `summary.json`. Use the returned local paths for the colored cloud, cameras and GLB. On failure show the stage and error. When meshing fails the cloud can still be available. A successful export can have a poor quality grade, so display the warnings as well.
+
+The backend accepts named photo sets in `data/objects/` or DTU scans in `data/dtu/`. See [R1 matching](reconstruction/r1/README.md), [R2 calibration and geometry](reconstruction/r2/README.md), [R2 evaluation](reconstruction/r2/RESULTS.md) and [R3 surface reconstruction](docs/r3-surface-reconstruction.md). The gesture classifier and interactive viewer still require integration.
+
 ## How it works
 
 ### From photos to a 3D mesh

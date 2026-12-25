@@ -47,3 +47,17 @@ results/reconstruction/synthetic/**/*.ply
 results/reconstruction/synthetic/**/*.obj
 results/reconstruction/synthetic/**/*.glb
 !results/reconstruction/synthetic/blob/mesh.glb
+
+# Reproducible R2 exports
+results/r2/
+data/reconstruction/objects/
+data/reconstruction/previous/
+# Local captures and generated masks (keep originals outside Git)
+data/objects/figurine/
+results/r1/figurine/
+data/objects/keyboard/masks/
+
+# Personal workspace and interrupted R2 staging directories
+/personal/
+/data/reconstruction/tmp*/
+/results/jobs/

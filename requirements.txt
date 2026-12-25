@@ -7,3 +7,5 @@ scipy>=1.10
 scikit-image>=0.21
 trimesh>=4.0
 pytest>=7.0
+Pillow
+threadpoolctl
