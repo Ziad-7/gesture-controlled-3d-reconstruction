@@ -3,3 +3,6 @@ numpy
 matplotlib
 PyYAML
 huggingface_hub
+scipy
+Pillow
+threadpoolctl
