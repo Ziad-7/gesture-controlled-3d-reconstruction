@@ -9,13 +9,20 @@ from .evaluation import evaluate_all_pairs, save_evaluation
 from .visualization import draw_keypoints, draw_matches, save_comparison
 
 
-def save_image_info(image_names, images, resized_images, scale_factors, output_folder):
+def save_image_info(image_names, images, resized_images, scale_factors, output_folder, is_dtu=False):
     image_info = []
 
     for i in range(len(images)):
         info = {}
         info["image_id"] = i
         info["filename"] = image_names[i]
+
+        if is_dtu:
+            name = os.path.splitext(image_names[i])[0]
+            info["camera_id"] = int(name)
+        else:
+            info["camera_id"] = None
+
         info["original_width"] = images[i].shape[1]
         info["original_height"] = images[i].shape[0]
         info["processed_width"] = resized_images[i].shape[1]

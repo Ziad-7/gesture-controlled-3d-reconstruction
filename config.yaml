@@ -13,3 +13,7 @@ orb_ratio_threshold: 0.75
 
 # Visualization
 max_display_matches: 50
+
+# DTU dataset
+use_masks: true
+max_views: 36
