@@ -112,6 +112,10 @@ def load_masks(mask_folder, image_names):
         if mask is None:
             raise ValueError("Cannot read mask: " + mask_name)
 
+        threshold, mask = cv2.threshold(
+            mask, 127, 255, cv2.THRESH_BINARY
+        )
+
         masks.append(mask)
 
     return masks

@@ -25,26 +25,35 @@ def create_detector(method, config):
     return detector
 
 
-def extract_features(image, detector):
+def extract_features(image, detector, mask=None):
 
     keypoints, descriptors = detector.detectAndCompute(
-        image, None
+        image, mask
     )
 
     return keypoints, descriptors
 
 
-def extract_all_features(gray_images, detector):
+def extract_all_features(gray_images, detector, masks=None):
 
     all_keypoints = []
     all_descriptors = []
+
+    if masks is not None:
+        if len(gray_images) != len(masks):
+            raise ValueError("Image and mask counts do not match")
 
     for i in range(len(gray_images)):
 
         image = gray_images[i]
 
+        mask = None
+
+        if masks is not None:
+            mask = masks[i]
+
         keypoints, descriptors = extract_features(
-            image, detector
+            image, detector, mask
         )
 
         all_keypoints.append(keypoints)
