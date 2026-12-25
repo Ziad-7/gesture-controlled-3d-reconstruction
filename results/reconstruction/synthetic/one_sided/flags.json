@@ -1,0 +1,33 @@
+[
+  {
+    "type": "missing",
+    "target": "R1",
+    "centroid": [
+      -0.2486834282327026,
+      -0.34621827443907766,
+      -0.4370159591370657
+    ],
+    "size": 2.2619142657800433,
+    "size_unit": "area",
+    "views_seeing": [],
+    "message": "seen by only 0 view(s); photograph this side of the object"
+  },
+  {
+    "type": "distorted",
+    "target": "R2",
+    "centroid": [
+      -0.15492759194845954,
+      0.27558926060315103,
+      -1.1985306201442596
+    ],
+    "size": 186.0,
+    "size_unit": "points",
+    "views_seeing": [
+      "one_sided_view_002",
+      "one_sided_view_003",
+      "one_sided_view_004",
+      "one_sided_view_005"
+    ],
+    "message": "seen by 4 views but points disagree with the surface; check poses / triangulation for these views"
+  }
+]

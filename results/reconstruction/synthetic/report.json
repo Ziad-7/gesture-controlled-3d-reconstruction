@@ -1,0 +1,650 @@
+{
+  "settings": {
+    "sor_k": 20,
+    "sor_std_ratio": 2.0,
+    "cluster_radius_factor": 4.0,
+    "min_cluster_fraction": 0.1,
+    "voxel_factor": 0.0,
+    "min_points": 500,
+    "normal_k": 16,
+    "noisy_normal_k": 96,
+    "noisy_ratio": 0.7,
+    "orientation_k": 12,
+    "method": "poisson",
+    "resolution": 128,
+    "poisson_smoothing": 1.5,
+    "sdf_k": 8,
+    "sdf_max_distance_factor": 3.0,
+    "min_component_fraction": 0.05,
+    "smoothing_iterations": 5,
+    "trim_factor": null,
+    "tau_factor": 2.0,
+    "far_factor": 5.0,
+    "min_views": 3,
+    "side_by_side_views": 2,
+    "render_max_width": 800
+  },
+  "results": [
+    {
+      "object": "blob",
+      "status": "success",
+      "stage": "done",
+      "error": null,
+      "raw_points": 25500,
+      "views_total": 24,
+      "views_registered": 24,
+      "coordinate_system": {
+        "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+        "units": "synthetic units (object about 2 units wide)",
+        "up_axis": "+z",
+        "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+      },
+      "cleaning": {
+        "spacing": 0.015338984959227503,
+        "points_out": 25014,
+        "steps": [
+          {
+            "step": "duplicates",
+            "before": 25500,
+            "removed": 0
+          },
+          {
+            "step": "statistical_outliers",
+            "before": 25500,
+            "removed": 447
+          },
+          {
+            "step": "small_clusters",
+            "before": 25053,
+            "removed": 39
+          }
+        ]
+      },
+      "clean_points": 25014,
+      "normals": {
+        "normal_k": 16,
+        "roughness_ratio": 0.5760922951315793,
+        "orientation": "camera_visibility_patches",
+        "patches": 5,
+        "unseen_patches": 0
+      },
+      "meshing": {
+        "voxel_size": 0.031289143825140524,
+        "iso_value": -809.1307373046875,
+        "resolution": 128,
+        "method": "poisson",
+        "removed_components": 0,
+        "trimmed_faces": 0,
+        "flipped_orientation": false
+      },
+      "outputs": [
+        "cleaned_point_cloud.ply",
+        "mesh.ply",
+        "mesh.obj",
+        "mesh.glb"
+      ],
+      "grade": "good",
+      "quality": {
+        "vertices": 18796,
+        "triangles": 37588,
+        "watertight": true,
+        "winding_consistent": true,
+        "euler_number": 2,
+        "components": 1,
+        "holes": 0,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "degenerate_triangles": 0,
+        "spike_edges": 0,
+        "surface_area": 12.72544301099636,
+        "volume": 3.6966755657991968,
+        "bbox_extent": [
+          1.9444442608916415,
+          1.4604057417788554,
+          2.62751345705518
+        ],
+        "spacing": 0.015338984959227503,
+        "tau": 0.030677969918455006,
+        "accuracy": {
+          "mean": 1.0441400734118127,
+          "median": 0.9139204764115487,
+          "p95": 1.7021860213768647
+        },
+        "completeness": {
+          "mean": 0.7379755281208404,
+          "median": 0.6658475151319189,
+          "p95": 1.4797626144519087
+        },
+        "precision": 0.97352,
+        "recall": 0.9930438954185656,
+        "fscore": 0.9831850318416614,
+        "unsupported_area_fraction": 0.012121005721346619,
+        "roughness_ratio": 0.5760922951315793,
+        "silhouette_iou": 0.9942250862667603
+      },
+      "artifacts": [],
+      "flags": [
+        {
+          "type": "missing",
+          "target": "R1",
+          "centroid": [
+            -0.0030709540910566816,
+            -0.009746959330562872,
+            -1.2720110160717075
+          ],
+          "size": 0.15424516754295722,
+          "size_unit": "area",
+          "views_seeing": [],
+          "message": "seen by only 0 view(s); photograph this side of the object"
+        }
+      ],
+      "figures": [
+        "side_by_side_blob_view_000.png",
+        "side_by_side_blob_view_023.png",
+        "turntable.png"
+      ],
+      "seconds": 2.31
+    },
+    {
+      "object": "noisy",
+      "status": "success",
+      "stage": "done",
+      "error": null,
+      "raw_points": 30000,
+      "views_total": 24,
+      "views_registered": 24,
+      "coordinate_system": {
+        "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+        "units": "synthetic units (object about 2 units wide)",
+        "up_axis": "+z",
+        "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+      },
+      "cleaning": {
+        "spacing": 0.029511848462859293,
+        "points_out": 25667,
+        "steps": [
+          {
+            "step": "duplicates",
+            "before": 30000,
+            "removed": 0
+          },
+          {
+            "step": "statistical_outliers",
+            "before": 30000,
+            "removed": 3244
+          },
+          {
+            "step": "small_clusters",
+            "before": 26756,
+            "removed": 1089
+          }
+        ]
+      },
+      "clean_points": 25667,
+      "normals": {
+        "normal_k": 96,
+        "roughness_ratio": 0.8360873063257281,
+        "orientation": "camera_visibility_patches",
+        "patches": 24,
+        "unseen_patches": 4
+      },
+      "meshing": {
+        "voxel_size": 0.03603264384382353,
+        "iso_value": -808.353759765625,
+        "resolution": 128,
+        "method": "poisson",
+        "removed_components": 0,
+        "trimmed_faces": 0,
+        "flipped_orientation": false
+      },
+      "outputs": [
+        "cleaned_point_cloud.ply",
+        "mesh.ply",
+        "mesh.obj",
+        "mesh.glb"
+      ],
+      "grade": "fair",
+      "quality": {
+        "vertices": 14434,
+        "triangles": 28864,
+        "watertight": true,
+        "winding_consistent": true,
+        "euler_number": 2,
+        "components": 1,
+        "holes": 0,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "degenerate_triangles": 0,
+        "spike_edges": 0,
+        "surface_area": 12.815263394346434,
+        "volume": 3.7621792024072414,
+        "bbox_extent": [
+          1.9354708883942742,
+          1.4987278182367834,
+          2.646112047622945
+        ],
+        "spacing": 0.029511848462859293,
+        "tau": 0.059023696925718586,
+        "accuracy": {
+          "mean": 0.8938992125808805,
+          "median": 0.8711469528514554,
+          "p95": 1.461203398140167
+        },
+        "completeness": {
+          "mean": 2.2621964882093972,
+          "median": 1.871800646237147,
+          "p95": 5.623270317752141
+        },
+        "precision": 0.99212,
+        "recall": 0.530330774925001,
+        "fscore": 0.6911905160868157,
+        "unsupported_area_fraction": 0.0,
+        "roughness_ratio": 0.8360873063257281,
+        "silhouette_iou": 0.9797781155992362
+      },
+      "artifacts": [
+        "47% of points are farther than tau from the mesh (thin parts smoothed away or shape distorted)",
+        "noisy point cloud: median plane-fit residual is 0.84x the point spacing"
+      ],
+      "flags": [
+        {
+          "type": "distorted",
+          "target": "R2",
+          "centroid": [
+            -0.0055689988375674905,
+            0.010254938862436483,
+            0.02826611748260734
+          ],
+          "size": 6251.0,
+          "size_unit": "points",
+          "views_seeing": [
+            "noisy_view_000",
+            "noisy_view_001",
+            "noisy_view_002",
+            "noisy_view_003",
+            "noisy_view_004",
+            "noisy_view_005",
+            "noisy_view_006",
+            "noisy_view_007",
+            "noisy_view_008",
+            "noisy_view_009",
+            "noisy_view_010",
+            "noisy_view_011",
+            "noisy_view_012",
+            "noisy_view_013",
+            "noisy_view_014",
+            "noisy_view_015",
+            "noisy_view_016",
+            "noisy_view_017",
+            "noisy_view_018",
+            "noisy_view_019",
+            "noisy_view_020",
+            "noisy_view_021",
+            "noisy_view_022",
+            "noisy_view_023"
+          ],
+          "message": "seen by 24 views but points disagree with the surface; check poses / triangulation for these views"
+        },
+        {
+          "type": "distorted",
+          "target": "R2",
+          "centroid": [
+            -0.009933378495597011,
+            0.015528419572178263,
+            0.03580083120515333
+          ],
+          "size": 5788.0,
+          "size_unit": "points",
+          "views_seeing": [
+            "noisy_view_000",
+            "noisy_view_001",
+            "noisy_view_002",
+            "noisy_view_003",
+            "noisy_view_004",
+            "noisy_view_005",
+            "noisy_view_006",
+            "noisy_view_007",
+            "noisy_view_008",
+            "noisy_view_009",
+            "noisy_view_010",
+            "noisy_view_011",
+            "noisy_view_012",
+            "noisy_view_013",
+            "noisy_view_014",
+            "noisy_view_015",
+            "noisy_view_016",
+            "noisy_view_017",
+            "noisy_view_018",
+            "noisy_view_019",
+            "noisy_view_020",
+            "noisy_view_021",
+            "noisy_view_022",
+            "noisy_view_023"
+          ],
+          "message": "seen by 24 views but points disagree with the surface; check poses / triangulation for these views"
+        },
+        {
+          "type": "noisy",
+          "target": "R2",
+          "centroid": [
+            0.005248112539600495,
+            0.010182385570819383,
+            -0.03187949835952023
+          ],
+          "size": 4953.0,
+          "size_unit": "points",
+          "views_seeing": [
+            "noisy_view_000",
+            "noisy_view_001",
+            "noisy_view_002",
+            "noisy_view_003",
+            "noisy_view_004",
+            "noisy_view_005",
+            "noisy_view_006",
+            "noisy_view_007",
+            "noisy_view_008",
+            "noisy_view_009",
+            "noisy_view_010",
+            "noisy_view_011",
+            "noisy_view_012",
+            "noisy_view_013",
+            "noisy_view_014",
+            "noisy_view_015",
+            "noisy_view_016",
+            "noisy_view_017",
+            "noisy_view_018",
+            "noisy_view_019",
+            "noisy_view_020",
+            "noisy_view_021",
+            "noisy_view_022",
+            "noisy_view_023"
+          ],
+          "message": "seen by 24 views but noisy triangulation; check reprojection error / RANSAC threshold for these views"
+        }
+      ],
+      "figures": [
+        "side_by_side_noisy_view_000.png",
+        "side_by_side_noisy_view_023.png",
+        "turntable.png"
+      ],
+      "seconds": 2.8
+    },
+    {
+      "object": "one_sided",
+      "status": "success",
+      "stage": "done",
+      "error": null,
+      "raw_points": 25500,
+      "views_total": 11,
+      "views_registered": 11,
+      "coordinate_system": {
+        "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+        "units": "synthetic units (object about 2 units wide)",
+        "up_axis": "+z",
+        "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+      },
+      "cleaning": {
+        "spacing": 0.013972875644704189,
+        "points_out": 25008,
+        "steps": [
+          {
+            "step": "duplicates",
+            "before": 25500,
+            "removed": 0
+          },
+          {
+            "step": "statistical_outliers",
+            "before": 25500,
+            "removed": 463
+          },
+          {
+            "step": "small_clusters",
+            "before": 25037,
+            "removed": 29
+          }
+        ]
+      },
+      "clean_points": 25008,
+      "normals": {
+        "normal_k": 16,
+        "roughness_ratio": 0.6139715352291116,
+        "orientation": "camera_visibility_patches",
+        "patches": 22,
+        "unseen_patches": 0
+      },
+      "meshing": {
+        "voxel_size": 0.03135459113308764,
+        "iso_value": -841.3278198242188,
+        "resolution": 128,
+        "method": "poisson",
+        "removed_components": 0,
+        "trimmed_faces": 0,
+        "flipped_orientation": false
+      },
+      "outputs": [
+        "cleaned_point_cloud.ply",
+        "mesh.ply",
+        "mesh.obj",
+        "mesh.glb"
+      ],
+      "grade": "fair",
+      "quality": {
+        "vertices": 18136,
+        "triangles": 36268,
+        "watertight": true,
+        "winding_consistent": true,
+        "euler_number": 2,
+        "components": 1,
+        "holes": 0,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "degenerate_triangles": 0,
+        "spike_edges": 0,
+        "surface_area": 12.255843872918318,
+        "volume": 3.462511564986567,
+        "bbox_extent": [
+          1.9500551460256699,
+          1.407065082003276,
+          2.6047310143841504
+        ],
+        "spacing": 0.013972875644704189,
+        "tau": 0.027945751289408377,
+        "accuracy": {
+          "mean": 3.9019872959795396,
+          "median": 1.075331256679089,
+          "p95": 21.032615217654627
+        },
+        "completeness": {
+          "mean": 0.8735776652413347,
+          "median": 0.7700955463098842,
+          "p95": 1.820564164004473
+        },
+        "precision": 0.77145,
+        "recall": 0.9690898912348048,
+        "fscore": 0.8590488507134547,
+        "unsupported_area_fraction": 0.18455801895275323,
+        "roughness_ratio": 0.6139715352291116,
+        "silhouette_iou": 0.9724547036642128
+      },
+      "artifacts": [
+        "18% of the surface is estimated without nearby points (bulges / filled-in regions)"
+      ],
+      "flags": [
+        {
+          "type": "missing",
+          "target": "R1",
+          "centroid": [
+            -0.2486834282327026,
+            -0.34621827443907766,
+            -0.4370159591370657
+          ],
+          "size": 2.2619142657800433,
+          "size_unit": "area",
+          "views_seeing": [],
+          "message": "seen by only 0 view(s); photograph this side of the object"
+        },
+        {
+          "type": "distorted",
+          "target": "R2",
+          "centroid": [
+            -0.15492759194845954,
+            0.27558926060315103,
+            -1.1985306201442596
+          ],
+          "size": 186.0,
+          "size_unit": "points",
+          "views_seeing": [
+            "one_sided_view_002",
+            "one_sided_view_003",
+            "one_sided_view_004",
+            "one_sided_view_005"
+          ],
+          "message": "seen by 4 views but points disagree with the surface; check poses / triangulation for these views"
+        }
+      ],
+      "figures": [
+        "side_by_side_one_sided_view_000.png",
+        "side_by_side_one_sided_view_016.png",
+        "turntable.png"
+      ],
+      "seconds": 2.36
+    },
+    {
+      "object": "ring",
+      "status": "success",
+      "stage": "done",
+      "error": null,
+      "raw_points": 25500,
+      "views_total": 24,
+      "views_registered": 24,
+      "coordinate_system": {
+        "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+        "units": "synthetic units (object about 2 units wide)",
+        "up_axis": "+z",
+        "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+      },
+      "cleaning": {
+        "spacing": 0.014530787909894758,
+        "points_out": 25013,
+        "steps": [
+          {
+            "step": "duplicates",
+            "before": 25500,
+            "removed": 0
+          },
+          {
+            "step": "statistical_outliers",
+            "before": 25500,
+            "removed": 474
+          },
+          {
+            "step": "small_clusters",
+            "before": 25026,
+            "removed": 13
+          }
+        ]
+      },
+      "clean_points": 25013,
+      "normals": {
+        "normal_k": 16,
+        "roughness_ratio": 0.5871639880570894,
+        "orientation": "camera_visibility_patches",
+        "patches": 8,
+        "unseen_patches": 0
+      },
+      "meshing": {
+        "voxel_size": 0.03135941629334697,
+        "iso_value": -903.9170532226562,
+        "resolution": 128,
+        "method": "poisson",
+        "removed_components": 0,
+        "trimmed_faces": 0,
+        "flipped_orientation": false
+      },
+      "outputs": [
+        "cleaned_point_cloud.ply",
+        "mesh.ply",
+        "mesh.obj",
+        "mesh.glb"
+      ],
+      "grade": "good",
+      "quality": {
+        "vertices": 17882,
+        "triangles": 35764,
+        "watertight": true,
+        "winding_consistent": true,
+        "euler_number": 0,
+        "components": 1,
+        "holes": 0,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "degenerate_triangles": 0,
+        "spike_edges": 0,
+        "surface_area": 11.784062374576845,
+        "volume": 1.7593391661316142,
+        "bbox_extent": [
+          2.6008667426591003,
+          1.5908001753229155,
+          2.3017800001729247
+        ],
+        "spacing": 0.014530787909894758,
+        "tau": 0.029061575819789517,
+        "accuracy": {
+          "mean": 1.067621071080741,
+          "median": 0.9276991145107558,
+          "p95": 1.80567724719165
+        },
+        "completeness": {
+          "mean": 0.7532855816018259,
+          "median": 0.6742464996457463,
+          "p95": 1.5333251570232314
+        },
+        "precision": 0.96362,
+        "recall": 0.9903250309838884,
+        "fscore": 0.9767900234902396,
+        "unsupported_area_fraction": 0.014478334929789467,
+        "roughness_ratio": 0.5871639880570894,
+        "silhouette_iou": 0.9933935147565558
+      },
+      "artifacts": [],
+      "flags": [
+        {
+          "type": "missing",
+          "target": "R1",
+          "centroid": [
+            0.008888605205941294,
+            -0.48488190641546614,
+            -1.09991847626978
+          ],
+          "size": 0.17061360189265373,
+          "size_unit": "area",
+          "views_seeing": [],
+          "message": "seen by only 0 view(s); photograph this side of the object"
+        }
+      ],
+      "figures": [
+        "side_by_side_ring_view_000.png",
+        "side_by_side_ring_view_023.png",
+        "turntable.png"
+      ],
+      "seconds": 2.1
+    },
+    {
+      "object": "too_sparse",
+      "status": "failed",
+      "stage": "clean",
+      "error": "ReconstructionError: too few points from R2: 300 < 500",
+      "raw_points": 300,
+      "views_total": 3,
+      "views_registered": 3,
+      "coordinate_system": {
+        "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+        "units": "synthetic units (object about 2 units wide)",
+        "up_axis": "+z",
+        "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+      },
+      "explanation": "R2 delivered too few 3D points: usually too few matches (texture-less, reflective or blurred photos) or most views failed to register.",
+      "seconds": 0.0
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "object": "ring",
+  "status": "success",
+  "stage": "done",
+  "error": null,
+  "raw_points": 25500,
+  "views_total": 24,
+  "views_registered": 24,
+  "coordinate_system": {
+    "convention": "opencv (x right, y down, z forward); x_cam = R @ X_world + t",
+    "units": "synthetic units (object about 2 units wide)",
+    "up_axis": "+z",
+    "source": "reconstruction.surface.synthetic (stand-in for R2 output)"
+  },
+  "cleaning": {
+    "spacing": 0.014530787909894758,
+    "points_out": 25013,
+    "steps": [
+      {
+        "step": "duplicates",
+        "before": 25500,
+        "removed": 0
+      },
+      {
+        "step": "statistical_outliers",
+        "before": 25500,
+        "removed": 474
+      },
+      {
+        "step": "small_clusters",
+        "before": 25026,
+        "removed": 13
+      }
+    ]
+  },
+  "clean_points": 25013,
+  "normals": {
+    "normal_k": 16,
+    "roughness_ratio": 0.5871639880570894,
+    "orientation": "camera_visibility_patches",
+    "patches": 8,
+    "unseen_patches": 0
+  },
+  "meshing": {
+    "voxel_size": 0.03135941629334697,
+    "iso_value": -903.9170532226562,
+    "resolution": 128,
+    "method": "poisson",
+    "removed_components": 0,
+    "trimmed_faces": 0,
+    "flipped_orientation": false
+  },
+  "outputs": [
+    "cleaned_point_cloud.ply",
+    "mesh.ply",
+    "mesh.obj",
+    "mesh.glb"
+  ],
+  "grade": "good",
+  "quality": {
+    "vertices": 17882,
+    "triangles": 35764,
+    "watertight": true,
+    "winding_consistent": true,
+    "euler_number": 0,
+    "components": 1,
+    "holes": 0,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "degenerate_triangles": 0,
+    "spike_edges": 0,
+    "surface_area": 11.784062374576845,
+    "volume": 1.7593391661316142,
+    "bbox_extent": [
+      2.6008667426591003,
+      1.5908001753229155,
+      2.3017800001729247
+    ],
+    "spacing": 0.014530787909894758,
+    "tau": 0.029061575819789517,
+    "accuracy": {
+      "mean": 1.067621071080741,
+      "median": 0.9276991145107558,
+      "p95": 1.80567724719165
+    },
+    "completeness": {
+      "mean": 0.7532855816018259,
+      "median": 0.6742464996457463,
+      "p95": 1.5333251570232314
+    },
+    "precision": 0.96362,
+    "recall": 0.9903250309838884,
+    "fscore": 0.9767900234902396,
+    "unsupported_area_fraction": 0.014478334929789467,
+    "roughness_ratio": 0.5871639880570894,
+    "silhouette_iou": 0.9933935147565558
+  },
+  "artifacts": [],
+  "flags": [
+    {
+      "type": "missing",
+      "target": "R1",
+      "centroid": [
+        0.008888605205941294,
+        -0.48488190641546614,
+        -1.09991847626978
+      ],
+      "size": 0.17061360189265373,
+      "size_unit": "area",
+      "views_seeing": [],
+      "message": "seen by only 0 view(s); photograph this side of the object"
+    }
+  ],
+  "figures": [
+    "side_by_side_ring_view_000.png",
+    "side_by_side_ring_view_023.png",
+    "turntable.png"
+  ],
+  "seconds": 2.1
+}
