@@ -1,16 +1,42 @@
-# Python
+# Python cache
 __pycache__/
-*.py[cod]
-.pytest_cache/
+*.pyc
+*.pyo
+
+# Virtual environments
 .venv/
 venv/
-*.egg-info/
+env/
 
-# Editors / OS
+# IDE settings
 .vscode/
 .idea/
+
+# Jupyter Notebook temporary files
+.ipynb_checkpoints/
+
+# Operating system files
 .DS_Store
 Thumbs.db
+
+# Local environment variables
+.env
+
+# Temporary files
+*.tmp
+*.log
+
+
+# DTU datasets
+data/dtu/
+data/objects/scan*/
+
+# Generated reconstruction results
+results/r1/scan*/
+.pytest_cache/
+*.egg-info/
+*.pyd
+
 
 # Synthetic R3 inputs are regenerated with:
 #   python -m reconstruction.surface synthetic --out data/reconstruction/synthetic

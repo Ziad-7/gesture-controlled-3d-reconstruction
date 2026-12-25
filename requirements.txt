@@ -1,9 +1,9 @@
-# Reconstruction track - R3 surface reconstruction (reconstruction/surface)
 numpy>=1.24
+opencv-python>=4.8
+matplotlib
+PyYAML
+huggingface_hub
 scipy>=1.10
 scikit-image>=0.21
 trimesh>=4.0
-opencv-python>=4.8
-
-# Tests
 pytest>=7.0

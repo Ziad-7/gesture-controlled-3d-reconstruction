@@ -1,0 +1,13 @@
+{
+    "development": [
+        "scan24",
+        "scan37",
+        "scan40"
+    ],
+    "validation": [
+        "scan55"
+    ],
+    "test": [
+        "scan65"
+    ]
+}
