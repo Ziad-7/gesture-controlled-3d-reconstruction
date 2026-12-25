@@ -3,6 +3,7 @@ import json
 import numpy as np
 
 from .preprocessing import load_images, preprocess_images
+from .preprocessing import load_masks, resize_masks
 from .features import create_detector, extract_all_features
 from .matching import match_all_pairs
 from .evaluation import evaluate_all_pairs, save_evaluation
@@ -82,13 +83,13 @@ def save_matches(all_results, output_folder):
         )
 
 
-def run_method(gray_images, image_names, method, config, output_folder):
+def run_method(gray_images, image_names, method, config, output_folder, masks=None):
     method_folder = os.path.join(output_folder, method)
     features_folder = os.path.join(method_folder, "features")
     matches_folder = os.path.join(method_folder, "matches")
 
     detector = create_detector(method, config)
-    keypoints, descriptors = extract_all_features(gray_images, detector)
+    keypoints, descriptors = extract_all_features(gray_images, detector, masks)
     save_features(keypoints, descriptors, features_folder)
 
     results = match_all_pairs(keypoints, descriptors, method, config)
@@ -98,17 +99,35 @@ def run_method(gray_images, image_names, method, config, output_folder):
     return keypoints, results, evaluation
 
 
-def run_pipeline(input_folder, output_folder, config):
+def run_pipeline(input_folder, output_folder, config, is_dtu=False):
     os.makedirs(output_folder, exist_ok=True)
-    images, image_names = load_images(input_folder)
+    masks = None
+
+    if is_dtu:
+        image_folder = os.path.join(input_folder, "image")
+        mask_folder = os.path.join(input_folder, "mask")
+        max_views = config["max_views"]
+        images, image_names = load_images(image_folder, max_views)
+
+        if config["use_masks"]:
+            masks = load_masks(mask_folder, image_names)
+    else:
+        images, image_names = load_images(input_folder)
+
     resized_images, gray_images, scale_factors = preprocess_images(images, config)
-    save_image_info(image_names, images, resized_images, scale_factors, output_folder)
+
+    if masks is not None:
+        masks = resize_masks(masks, resized_images)
+
+    save_image_info(
+        image_names, images, resized_images, scale_factors, output_folder, is_dtu
+    )
 
     sift_keypoints, sift_results, sift_evaluation = run_method(
-        gray_images, image_names, "SIFT", config, output_folder
+        gray_images, image_names, "SIFT", config, output_folder, masks
     )
     orb_keypoints, orb_results, orb_evaluation = run_method(
-        gray_images, image_names, "ORB", config, output_folder
+        gray_images, image_names, "ORB", config, output_folder, masks
     )
 
     comparison = sift_evaluation + orb_evaluation
