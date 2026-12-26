@@ -33,6 +33,8 @@ Triangulation places the matched details in 3D space, producing a point cloud. S
 
 ### From webcam frames to controls
 
+The [static gesture demo](docs/static-gestures.md) and [V4 hybrid recognizer](gestures/README.md) share the command names below. The demo GUI is provisional. Keep the [live feedback and KPIs](docs/static-gestures.md#gui-handoff-for-the-3d-viewer) visible in the final 3D viewer, even in a compact panel.
+
 A ResNet-18 classifier will recognize a hand pose in each webcam frame and return a command and a score. The viewer will apply the command to the displayed mesh.
 
 | Command | Viewer behavior |

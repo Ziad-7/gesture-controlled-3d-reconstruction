@@ -5,6 +5,10 @@ __pycache__/
 
 # Virtual environments
 .venv/
+.venv-static/
+/data/gestures/
+/models/gestures/
+/results/gestures/
 venv/
 env/
 

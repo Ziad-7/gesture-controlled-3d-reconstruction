@@ -1,5 +1,14 @@
 # G2 gesture recognition handoff
 
+## Viewer team
+
+The [static controls demo](../docs/static-gestures.md) runs separately from the V4 hybrid demo below.
+Its GUI is provisional. Keep the webcam preview, hand skeleton, command feedback and all
+[live KPIs](../docs/static-gestures.md#gui-handoff-for-the-3d-viewer) visible in the merged viewer.
+A small panel is enough. The viewer should own one camera stream and use one recognizer at a time.
+
+## V4 hybrid bundle
+
 Use the V4 hybrid bundle. It combines MediaPipe hand detection, ResNet-18 and
 a landmark SVM. Validation accuracy was 69.77% and macro F1 was 73.32%.
 V5 full ResNet fine tuning reached about 71.7% macro F1 in the available
