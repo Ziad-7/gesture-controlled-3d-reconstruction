@@ -27,7 +27,7 @@ from .gesture_control import POSES, SKELETON, GestureCamera, HandMessage, hand_m
 from .gl_texture import Texture
 from .hand_icons import FINGER, ICONS
 from .pacing import frame_sleep
-from .scene import ObjectView, find_object, heat_colors, load_info, load_object, no_model_message, relief
+from .scene import ObjectView, find_object, group_flags, heat_colors, load_info, load_object, no_model_message, relief
 from .theme import THEME, Theme, hex_rgb, hex_rgba, scene_rgb, to_linear
 
 LAYERS = [
@@ -47,7 +47,7 @@ VIEWS = {  # azimuth, elevation in degrees (z up, front = -y)
     "Top": (-90.0, 89.0),
     "Iso": (-55.0, 28.0),
 }
-WIDE_WINDOW = 1560  # at scale 1. Narrower than this, the camera card takes the place of the right-hand cards
+WIDE_WINDOW = 1800  # at scale 1. Narrower than this, the camera card takes the place of the right-hand cards
 SCREENSHOTS = Path("results/screenshots")  # relative to the working directory
 CACHED_OBJECTS = 2  # a textured object takes up to about 200 MB
 ROTATE_STEP_DEG = 20.0
@@ -114,6 +114,8 @@ def _configure_style(theme: Theme | None = None):
     style.FrameRounding = theme.radius_frame
     style.GrabRounding = theme.radius_frame
     style.ScrollbarRounding = theme.radius_frame
+    style.ScrollbarSize = theme.px(6)
+    style.ScrollbarPadding = 0.0
     style.WindowBorderSize = theme.px(1)
     style.FrameBorderSize = 0.0
     style.WindowPadding = (theme.pad, theme.pad)
@@ -140,6 +142,10 @@ def _configure_style(theme: Theme | None = None):
         psim.ImGuiCol_HeaderActive: theme.surface_active,
         psim.ImGuiCol_CheckMark: theme.accent,
         psim.ImGuiCol_SliderGrab: theme.accent,
+        psim.ImGuiCol_ScrollbarBg: theme.panel,
+        psim.ImGuiCol_ScrollbarGrab: theme.surface_active,
+        psim.ImGuiCol_ScrollbarGrabHovered: theme.text_muted,
+        psim.ImGuiCol_ScrollbarGrabActive: theme.text_muted,
     }
     for idx, color in colors.items():
         style.Colors[idx] = hex_rgba(color)
@@ -218,6 +224,13 @@ def _badge(dl, x: float, y: float, label: str, fg: str, bg: str, *, solid: bool 
     return w, h
 
 
+def _chevron(dl, a: tuple[float, float], tip: tuple[float, float], b: tuple[float, float], color: str) -> None:
+    dl.PathLineTo(a)
+    dl.PathLineTo(tip)
+    dl.PathLineTo(b)
+    dl.PathStroke(_u32(color), 0, 1.5 * T.scale)
+
+
 def _switch(dl, x: float, y: float, on: bool, *, hovered: bool = False, enabled: bool = True) -> None:
     w, h, knob = T.toggle_w, T.toggle_h, T.toggle_knob
     alpha = 1.0 if enabled else 0.4
@@ -276,12 +289,19 @@ class Viewer:
         self.center = np.zeros(3)
         self.radius = 1.0
         self.toast: tuple[str, float] | None = None
+        self.flag_groups: list[list[int]] = []  # indices into obj.flags
+        self.flag_places: list[int] = []  # the place each group shows
+        self.chosen_flag: int | None = None  # index into obj.flags
+        self.flag_radius = 0.01  # of a marker in the scene
+        self.show_metrics = False  # "Details" on the quality card, when it does not fit in full
         self.camera = camera
         self.hand: GestureCamera | None = None  # running camera, if hand control is on
         self.hand_command = Command.NONE
         self.hand_velocity = np.zeros(2)  # yaw degrees/s, log zoom/s
         self.preview: Texture | None = None
         self.preview_number = -1
+        self.listed_index = -1  # object last brought into view in the list
+        self.left_rest = 0.0  # height of the left card without its object list, from the last frame
         self.banner = BannerTimer()
         self.help_open = False
         self.help_hovered = False  # mouse on the toolbar's "?" button
@@ -363,10 +383,14 @@ class Viewer:
             m = ps.register_surface_mesh("mesh", obj.mesh.vertices, obj.mesh.faces, smooth_shade=True)
             m.set_color(scene_rgb(T.mesh_plain))
             m.set_back_face_policy("identical")
+        self.flag_groups = group_flags(obj.flags)
+        self.flag_places = [0] * len(self.flag_groups)
+        self.chosen_flag = None
+        self.flag_radius = 6 * spacing
         if obj.flags:
             centers = np.array([f["centroid"] for f in obj.flags], dtype=float)
             fc = ps.register_point_cloud("flags", centers)
-            fc.set_radius(6 * spacing, relative=False)
+            fc.set_radius(self.flag_radius, relative=False)
             fc.add_color_quantity("route", np.array([scene_rgb(self._flag_color(f)) for f in obj.flags]), enabled=True)
 
         # default layers: the mesh if there is one, otherwise whatever points exist
@@ -605,6 +629,7 @@ class Viewer:
         self._hand_motion(dt)
         self._animate(dt)
         w, h = psim.GetIO().DisplaySize
+        self._chosen_marker(w, h)
         self._left_card()
         wide = w >= T.px(WIDE_WINDOW)
         if self.hand is not None:
@@ -658,10 +683,23 @@ class Viewer:
         _title("Objects")
         psim.Dummy((0, T.px(2)))
         psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, T.px(2)))
+        width = psim.GetContentRegionAvail()[0]
+        rows = len(self.folders) * (T.row_object + T.px(2)) - T.px(2)
+        room = max(self._cards_bottom() - T.margin - self.left_rest, 2 * T.row_object)
+        scroll = rows > room  # a long list scrolls, so that the layers below stay on screen
+        if scroll:
+            psim.BeginChild("##object_rows", (width + T.px(12), room))  # scrollbar in the card's padding
         for i in range(len(self.folders)):
-            obj = self.infos[i]
-            if self._object_row(i, obj) and i != self.index:
+            clicked = self._object_row(i, self.infos[i], width)
+            if i == self.index != self.listed_index:  # chosen with Tab, it may be out of sight
+                if scroll:
+                    psim.SetScrollHereY(0.5)
+                self.listed_index = i
+            if clicked and i != self.index:
+                self.listed_index = i  # clicked, so already in sight
                 self.select(i)
+        if scroll:
+            psim.EndChild()
         psim.PopStyleVar(1)
         psim.Dummy((0, T.px(2)))
         _divider()
@@ -676,11 +714,11 @@ class Viewer:
         else:
             _wrapped("Nothing to show for this object.", T.text_muted, psim.GetContentRegionAvail()[0])
         psim.PopStyleVar(1)
+        self.left_rest = psim.GetCursorPosY() + T.pad - (room if scroll else rows)
         psim.End()
 
-    def _object_row(self, i: int, obj: ObjectView) -> bool:
+    def _object_row(self, i: int, obj: ObjectView, width: float) -> bool:
         x, y = psim.GetCursorScreenPos()
-        width = psim.GetContentRegionAvail()[0]
         h = T.row_object
         clicked = psim.InvisibleButton(f"##obj{i}", (width, h))
         hovered = psim.IsItemHovered()
@@ -955,6 +993,14 @@ class Viewer:
         badge = (obj.grade or "—").capitalize() if obj.ok else "Failed"
         bw, _ = _measure(badge, bold=True, size=T.size_caption)
         _badge(dl, x + width - bw - 2 * T.px(BADGE_PAD), y - T.px(1), badge, fg, on)
+        if obj.ok and not self._metrics_fit(width):
+            tw, _ = _measure("Quality", bold=True)
+            if self._details_toggle(x + tw + T.px(12), y):
+                self.show_metrics = not self.show_metrics
+            psim.SetCursorScreenPos((x, y))
+            show_metrics = self.show_metrics
+        else:
+            show_metrics = True
         psim.Dummy((width, T.size_body + T.px(4)))
 
         if not obj.ok:
@@ -966,27 +1012,10 @@ class Viewer:
             reg = f"{obj.result.get('views_registered', '—')} / {obj.result.get('views_total', '—')}"
             self._metric("Views registered", reg)
         else:
-            q = obj.quality
-            self._fscore_box(q.get("fscore"), width)
-            acc = (q.get("accuracy") or {}).get("mean")
-            unsup = q.get("unsupported_area_fraction")
-            iou = q.get("silhouette_iou")
-            holes, comps, nm = q.get("holes"), q.get("components"), q.get("non_manifold_edges")
-            self._metric("Precision", _fmt(q.get("precision")))
-            self._metric("Recall", _fmt(q.get("recall")))
-            self._metric("Mean distance", f"{acc:.2f} sp" if acc is not None else "—")
-            self._metric("Triangles", _fmt(q.get("triangles")))
-            self._metric("Watertight", _fmt(q.get("watertight")), None if q.get("watertight") else T.warn)
-            self._metric("Holes", _fmt(holes), T.warn if holes else None)
-            self._metric("Components", _fmt(comps), T.warn if comps and comps > 1 else None)
-            self._metric("Non-manifold edges", _fmt(nm), T.warn if nm else None)
-            self._metric(
-                "Unsupported area",
-                f"{100 * unsup:.1f}%" if unsup is not None else "—",
-                T.warn if unsup and unsup > 0.05 else None,
-            )
-            if iou is not None:
-                self._metric("Silhouette IoU", _fmt(iou))
+            self._fscore_box(obj.quality.get("fscore"), width)
+            if show_metrics:
+                for metric in self._metrics(obj.quality):
+                    self._metric(*metric)
             artifacts = obj.result.get("artifacts") or []
             if artifacts:
                 psim.Dummy((0, T.px(2)))
@@ -997,10 +1026,72 @@ class Viewer:
         psim.End()
         return bottom
 
+    @staticmethod
+    def _metrics(q: dict) -> list[tuple[str, str, str | None]]:
+        """(label, value, colour) of every row under the F-score."""
+        acc = (q.get("accuracy") or {}).get("mean")
+        unsup = q.get("unsupported_area_fraction")
+        iou = q.get("silhouette_iou")
+        holes, comps, nm = q.get("holes"), q.get("components"), q.get("non_manifold_edges")
+        rows = [
+            ("Precision", _fmt(q.get("precision")), None),
+            ("Recall", _fmt(q.get("recall")), None),
+            ("Mean distance", f"{acc:.2f} sp" if acc is not None else "—", None),
+            ("Triangles", _fmt(q.get("triangles")), None),
+            ("Watertight", _fmt(q.get("watertight")), None if q.get("watertight") else T.warn),
+            ("Holes", _fmt(holes), T.warn if holes else None),
+            ("Components", _fmt(comps), T.warn if comps and comps > 1 else None),
+            ("Non-manifold edges", _fmt(nm), T.warn if nm else None),
+            (
+                "Unsupported area",
+                f"{100 * unsup:.1f}%" if unsup is not None else "—",
+                T.warn if unsup and unsup > 0.05 else None,
+            ),
+        ]
+        if iou is not None:
+            rows.append(("Silhouette IoU", _fmt(iou), None))
+        return rows
+
+    def _metrics_fit(self, width: float) -> bool:
+        """Is there room for every metric with two flag groups below?"""
+        obj = self.obj
+        h = 2 * T.pad + T.size_body + T.px(4) + T.gap + self._fscore_height()
+        h += T.gap + T.row_metric * len(self._metrics(obj.quality)) - T.gap
+        artifacts = obj.result.get("artifacts") or []
+        if artifacts:
+            h += T.gap + T.px(2) + T.gap + T.px(8)
+            h += sum(T.gap + _measure(f"• {a}", size=T.size_caption, wrap=width)[1] for a in artifacts)
+        flags = self._flags_header_height() + self._flag_rows_height(self.flag_groups[:2], width)
+        return T.margin + h + T.card_gap + flags <= self._cards_bottom()
+
+    def _details_toggle(self, x: float, y: float) -> bool:
+        label = "Details"
+        tw, th = _measure(label, size=T.size_caption)
+        pad, arrow = T.px(6), T.px(4)
+        w, h = tw + 2 * arrow + 3 * pad, th + T.px(4)
+        y -= T.px(1)
+        psim.SetCursorScreenPos((x, y))
+        clicked = psim.InvisibleButton("##details", (w, h))
+        hovered = psim.IsItemHovered()
+        dl = psim.GetWindowDrawList()
+        dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover if hovered else T.surface), T.radius_badge)
+        color = T.text if hovered else T.text_dim
+        _draw_text(dl, (x + pad, y + T.px(2)), label, color, size=T.size_caption)
+        cx, cy = x + w - pad - arrow, y + h / 2
+        tip = -arrow / 2 if self.show_metrics else arrow / 2
+        _chevron(dl, (cx - arrow, cy - tip), (cx, cy + tip), (cx + arrow, cy - tip), color)
+        if hovered:
+            psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+        return clicked
+
+    @staticmethod
+    def _fscore_height() -> float:
+        return T.size_value + T.px(26)
+
     def _fscore_box(self, fscore: float | None, width: float) -> None:
         x, y = psim.GetCursorScreenPos()
         pad, bar_h = T.px(12), T.px(4)
-        h = T.size_value + T.px(26)
+        h = self._fscore_height()
         dl = psim.GetWindowDrawList()
         dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface), T.radius_frame)
         _draw_text(
@@ -1020,6 +1111,20 @@ class Viewer:
             dl.AddRectFilled((bx0, by), (end, by + bar_h), _u32(T.accent), T.px(2))
         psim.Dummy((width, h))
 
+    @staticmethod
+    def _toolbar_top(screen_h: float) -> float:
+        """Top edge of the toolbar: one row of buttons with 8 px above and below."""
+        return screen_h - T.margin - T.button_h - 2 * T.px(8)
+
+    def _cards_bottom(self) -> float:
+        """Side cards end here. The toolbar reaches under them in a narrow window."""
+        return self._toolbar_top(psim.GetIO().DisplaySize[1]) - T.px(8)
+
+    @staticmethod
+    def _flags_header_height() -> float:
+        """The flags card without its rows."""
+        return 2 * T.pad + T.size_body + T.px(2) + T.gap
+
     def _flags_card(self, screen_w: float, top: float) -> None:
         obj = self.obj
         if obj is None or not obj.ok:
@@ -1037,39 +1142,98 @@ class Viewer:
         psim.Dummy((width, T.size_body + T.px(2)))
         if not obj.flags:
             _wrapped("Nothing flagged for R1 or R2.", T.text_muted, width)
-        for i, flag in enumerate(obj.flags):
-            self._flag_row(i, flag, width)
+        else:
+            room = self._cards_bottom() - top - self._flags_header_height()
+            height = min(self._flag_rows_height(self.flag_groups, width), room)
+            if height >= T.px(40):  # less than that shows nothing useful
+                # the scrollbar sits in the card's padding, so rows are as wide as without it
+                psim.BeginChild("##flag_rows", (width + T.px(12), height))
+                for group in range(len(self.flag_groups)):
+                    self._flag_row(group, width)
+                psim.EndChild()
         psim.End()
 
-    def _flag_row(self, i: int, flag: dict, width: float) -> None:
+    def _flag_row_height(self, group: list[int], width: float) -> float:
+        """One title line and the longest message of the group, so that browsing it moves nothing."""
+        pad = T.px(10)
+        messages = (str(self.obj.flags[i].get("message", "")) for i in group)
+        longest = max(_measure(m, size=T.size_caption, wrap=width - 2 * pad)[1] for m in messages)
+        return 2 * pad + T.size_body + T.px(6) + longest
+
+    def _flag_rows_height(self, groups: list[list[int]], width: float) -> float:
+        return sum(self._flag_row_height(g, width) + T.gap for g in groups) - (T.gap if groups else 0)
+
+    def _flag_row(self, n: int, width: float) -> None:
         x, y = psim.GetCursorScreenPos()
+        group, place = self.flag_groups[n], self.flag_places[n]
+        flag = self.obj.flags[group[place]]
         target = str(flag.get("target", "?"))
         kind = str(flag.get("type", "flag")).replace("_", " ").capitalize()
         message = str(flag.get("message", ""))
-        # height: one title line + wrapped message
         pad = T.px(10)
-        wrap = width - 2 * pad
-        _, mh = _measure(message, size=T.size_caption, wrap=wrap)
-        message_y = y + pad + T.size_body + T.px(6)
-        h = message_y - y + mh + pad
-        clicked = psim.InvisibleButton(f"##flag{i}", (width, h))
-        hovered = psim.IsItemHovered()
+        h = self._flag_row_height(group, width)
         dl = psim.GetWindowDrawList()
-        dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface_hover if hovered else T.surface), T.radius_frame)
+        dl.ChannelsSplit(2)  # the row's background goes below its buttons, which take the mouse first
+        dl.ChannelsSetCurrent(1)
+        step = 0
+        if len(group) > 1:
+            size = T.px(24)
+            counter = f"{place + 1} of {len(group)}"
+            widest, _ = _measure(f"{len(group)} of {len(group)}", size=T.size_caption)  # so the buttons stay put
+            cw, _ = _measure(counter, size=T.size_caption)
+            bx, by = x + width - T.px(4) - 2 * size - widest, y + T.px(7)
+            step -= self._step_button(f"##prev{n}", bx, by, size, -1)
+            _draw_text(dl, (bx + size + (widest - cw) / 2, y + pad + T.px(1)), counter, T.text_dim, size=T.size_caption)
+            step += self._step_button(f"##next{n}", bx + size + widest, by, size, 1)
+            psim.SetCursorScreenPos((x, y))
+        clicked = psim.InvisibleButton(f"##flag{n}", (width, h))
+        hovered = psim.IsItemHovered()
+        selected = self.chosen_flag == group[place]
         color = self._flag_color(flag)
         bw, _ = _badge(dl, x + pad, y + pad - T.px(1), target, color, T.panel, solid=False)
-        _draw_text(dl, (x + pad + bw + T.px(8), y + pad), kind, T.text, bold=True)
+        title_x = x + pad + bw + T.px(8)
+        if len(group) > 1:
+            places = f"{kind}, {len(group)} places"
+            if title_x + _measure(places, bold=True)[0] <= bx:
+                kind = places
+        _draw_text(dl, (title_x, y + pad), kind, T.text, bold=True)
         if hovered:
-            hint = "Look at it"
-            hw, _ = _measure(hint, size=T.size_caption)
-            _draw_text(dl, (x + width - hw - pad, y + pad + T.px(1)), hint, T.accent, size=T.size_caption)
             psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
-        _draw_text(dl, (x + pad, message_y), message, T.text_dim, size=T.size_caption, wrap=wrap)
-        if clicked:
-            self._look_at_flag(flag)
+            if len(group) == 1:
+                hint = "Look at it"
+                hw, _ = _measure(hint, size=T.size_caption)
+                _draw_text(dl, (x + width - hw - pad, y + pad + T.px(1)), hint, T.accent, size=T.size_caption)
+        message_y = y + pad + T.size_body + T.px(6)
+        text = T.text if selected else T.text_dim
+        _draw_text(dl, (x + pad, message_y), message, text, size=T.size_caption, wrap=width - 2 * pad)
+        dl.ChannelsSetCurrent(0)
+        fill = T.accent_dim if selected else (T.surface_hover if hovered else T.surface)
+        dl.AddRectFilled((x, y), (x + width, y + h), _u32(fill), T.radius_frame)
+        if selected:
+            dl.AddRect((x, y), (x + width, y + h), _u32(T.accent), T.radius_frame, 0, T.px(1))
+        dl.ChannelsMerge()
+        if step:
+            self.flag_places[n] = (place + step) % len(group)
+        if step or clicked:
+            self._look_at_flag(group[self.flag_places[n]])
 
-    def _look_at_flag(self, flag: dict) -> None:
-        c = np.asarray(flag["centroid"], dtype=float)
+    def _step_button(self, name: str, x: float, y: float, size: float, direction: int) -> bool:
+        """A small "<" or ">" button."""
+        psim.SetCursorScreenPos((x, y))
+        clicked = psim.InvisibleButton(name, (size, size))
+        hovered = psim.IsItemHovered()
+        dl = psim.GetWindowDrawList()
+        if hovered:
+            dl.AddRectFilled((x, y), (x + size, y + size), _u32(T.surface_active), T.radius_badge)
+            psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+        cx, cy, a = x + size / 2, y + size / 2, T.px(4)
+        tip = direction * a / 2
+        color = T.text if hovered else T.text_dim
+        _chevron(dl, (cx - tip, cy - a), (cx + tip, cy), (cx - tip, cy + a), color)
+        return clicked
+
+    def _look_at_flag(self, index: int) -> None:
+        c = np.asarray(self.obj.flags[index]["centroid"], dtype=float)
         out = c - self.center
         n = float(np.linalg.norm(out))
         direction = out / n if n > 1e-9 else np.array([0.0, -1.0, 0.3])
@@ -1077,6 +1241,30 @@ class Viewer:
         self.auto_rotate = False
         self.active_view = None
         self.set_layer("flags", True)
+        self.chosen_flag = index
+        marker = ps.register_point_cloud("chosen flag", c[None])
+        marker.set_radius(1.6 * self.flag_radius, relative=False)
+        marker.set_color(scene_rgb(T.accent))
+
+    def _chosen_marker(self, screen_w: float, screen_h: float) -> None:
+        """Ring around the chosen marker. It also shows when the marker is behind or inside the object."""
+        if self.chosen_flag is None:
+            return
+        if not self.layers["flags"]:
+            self.chosen_flag = None
+            ps.remove_point_cloud("chosen flag", error_if_absent=False)
+            return
+        camera = ps.get_view_camera_parameters()
+        c = np.asarray(self.obj.flags[self.chosen_flag]["centroid"], dtype=float)
+        x, y, z = (np.asarray(camera.get_view_mat()) @ np.append(c, 1.0))[:3]
+        if z >= 0:  # behind the camera
+            return
+        zoom = screen_h / 2 / math.tan(math.radians(camera.get_fov_vertical_deg() / 2)) / -z
+        pos = (screen_w / 2 + x * zoom, screen_h / 2 - y * zoom)
+        r = max(1.6 * self.flag_radius * zoom + T.px(6), T.px(14))
+        dl = psim.GetBackgroundDrawList()
+        dl.AddCircle(pos, r, _u32(T.viewport), 0, T.px(6))
+        dl.AddCircle(pos, r, _u32(T.text), 0, T.px(2))
 
     # ---------------------------------------------------------------- toolbar
     def _toolbar(self, screen_w: float, screen_h: float) -> None:

@@ -79,6 +79,14 @@ class ObjectView:
         return None
 
 
+def group_flags(flags: list[dict]) -> list[list[int]]:
+    """Indices of the flags with the same type and target, in the order they first appear."""
+    groups: dict[tuple, list[int]] = {}
+    for i, flag in enumerate(flags):
+        groups.setdefault((flag.get("type"), flag.get("target")), []).append(i)
+    return list(groups.values())
+
+
 def read_ply_vertices(path: Path) -> Cloud:
     """Read a vertex-only PLY with optional normals and colours.
 
