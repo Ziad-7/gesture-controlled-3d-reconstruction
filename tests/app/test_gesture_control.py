@@ -14,6 +14,7 @@ from app.gesture_control import (
     POSES,
     STALE_S,
     GestureCamera,
+    HandCounter,
     Snapshot,
     frame_gap,
     hand_message,
@@ -22,6 +23,7 @@ from app.gesture_control import (
     run_camera,
     velocity,
 )
+from app.hand_icons import FINGER, ICONS
 
 
 class FakeCapture:
@@ -229,3 +231,21 @@ def test_a_pose_is_amber_until_confirmed(pose):
 def test_a_frame_goes_stale():
     assert not is_stale(_snap(), 100.0 + STALE_S * 0.9)
     assert is_stale(_snap(), 100.0 + STALE_S * 1.1)
+
+
+def test_the_worker_reports_how_many_hands_it_saw():
+    detector = SimpleNamespace(detect_for_video=lambda image, ms: SimpleNamespace(hand_landmarks=[image, ms]))
+    recognizer = FakeRecognizer(["no_command"])
+    assert _run(["no_command"])[-1].hands == 0  # a recognizer without a counter
+    recognizer.detector = HandCounter(detector)
+    recognizer.detector.detect_for_video("image", 5)
+    sent = []
+    run_camera(0, sent.append, lambda: bool(sent), lambda: recognizer, lambda _: FakeCapture())
+    assert sent[0].hands == 2
+
+
+def test_every_pose_has_its_own_drawing_inside_its_box():
+    assert ICONS.keys() == POSES.keys()
+    assert len({str(layers) for layers in ICONS.values()}) == len(POSES)
+    points = np.array([p for layers in ICONS.values() for layer in layers for path in layer for p in path])
+    assert points.min() >= FINGER / 2 and points.max() <= 1 - FINGER / 2

@@ -132,10 +132,31 @@ def open_source(source: int | str):
     return cap
 
 
+class HandCounter:
+    """Stands in for the recognizer's MediaPipe detector and remembers how many hands it saw.
+
+    The recognizer returns the same result for no hand and for two raised hands.
+    """
+
+    def __init__(self, detector):
+        self.detector = detector
+        self.hands = 0
+
+    def detect_for_video(self, image, timestamp_ms):
+        found = self.detector.detect_for_video(image, timestamp_ms)
+        self.hands = len(found.hand_landmarks)
+        return found
+
+    def close(self) -> None:
+        self.detector.close()
+
+
 def _recognizer():
     from gestures.static import Recognizer
 
-    return Recognizer()
+    recognizer = Recognizer()
+    recognizer.detector = HandCounter(recognizer.detector)
+    return recognizer
 
 
 # --------------------------------------------------------------------- worker process
@@ -207,12 +228,13 @@ def _loop(cap, recognizer, source: int | str, send: Callable, stopped: Callable[
         result = recognizer.process(frame, time_s=clock)
         number += 1
         response = result.response_ms if result.response_ms is not None else response
-        send(_snapshot(frame, result, number, now, fps, response))
+        hands = getattr(getattr(recognizer, "detector", None), "hands", 0)
+        send(_snapshot(frame, result, number, now, fps, response, hands))
         if interval:
             time.sleep(max(0.0, interval - (time.perf_counter() - now)))
 
 
-def _snapshot(frame, result, number: int, now: float, fps: float, response: float | None) -> Snapshot:
+def _snapshot(frame, result, number: int, now: float, fps: float, response: float | None, hands: int) -> Snapshot:
     import cv2
 
     h, w = frame.shape[:2]
@@ -232,6 +254,7 @@ def _snapshot(frame, result, number: int, now: float, fps: float, response: floa
         fps=fps,
         response_ms=response,
         palm_px=None if xy is None else float(np.linalg.norm(xy[5] - xy[17])),
+        hands=hands,
     )
 
 
