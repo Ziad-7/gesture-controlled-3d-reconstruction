@@ -23,8 +23,8 @@ import polyscope.imgui as psim
 from .commands import Command, CommandBus, CommandEvent
 from .gesture_control import POSES, SKELETON, GestureCamera, velocity
 from .gl_texture import Texture
-from .scene import ObjectView, load_info, load_object
-from .theme import THEME, Theme, hex_rgba, scene_rgb, to_linear
+from .scene import ObjectView, heat_colors, load_info, load_object, no_model_message, relief
+from .theme import THEME, Theme, hex_rgb, hex_rgba, scene_rgb, to_linear
 
 LAYERS = [
     ("raw", "Raw cloud"),
@@ -35,6 +35,8 @@ LAYERS = [
     ("flags", "Flagged regions"),
     ("texture", "Photo texture"),
 ]
+LOOKS = [("texture", "Photo"), ("plain", "Plain"), ("support", "Heatmap")]  # how the mesh is drawn, one at a time
+SWITCHES = [(key, label) for key, label in LAYERS if key not in dict(LOOKS)]  # on or off independently
 VIEWS = {  # azimuth, elevation in degrees (z up, front = -y)
     "Front": (-90.0, 8.0),
     "Side": (0.0, 8.0),
@@ -217,8 +219,9 @@ class Viewer:
         names = [f.name for f in folders]
         self.index = names.index(start) if start in names else 0
         self.obj: ObjectView | None = None
-        self.layers = {key: False for key, _ in LAYERS}
-        self.available = {key: False for key, _ in LAYERS}
+        self.layers = {key: False for key, _ in SWITCHES}
+        self.look = "plain"  # key from LOOKS
+        self.available = {key: False for key, _ in LAYERS + LOOKS}
         self.active_view: str | None = "Iso"
         self.auto_rotate = False
         self.pending_yaw = 0.0
@@ -278,6 +281,7 @@ class Viewer:
             "support": obj.mesh is not None and obj.mesh.support is not None,
             "flags": bool(obj.flags),
             "texture": obj.mesh is not None and obj.mesh.texture is not None,
+            "plain": obj.mesh is not None,
         }
         if obj.raw is not None:
             pc = ps.register_point_cloud("raw", obj.raw.points)
@@ -313,15 +317,10 @@ class Viewer:
             fc.add_color_quantity("route", np.array([scene_rgb(self._flag_color(f)) for f in obj.flags]), enabled=True)
 
         # default layers: the mesh if there is one, otherwise whatever points exist
-        self.layers = {key: False for key, _ in LAYERS}
         if obj.mesh is not None:
-            self.layers["mesh"] = True
-            self.layers["texture"] = self.available["texture"]
-        elif obj.cleaned is not None:
-            self.layers["cleaned"] = True
+            self.show_layers({"mesh", "texture"})
         else:
-            self.layers["raw"] = True
-        self._apply_layers()
+            self.show_layers({"cleaned"} if obj.cleaned is not None else {"raw"})
 
         bounds = obj.bounds()
         if bounds is not None:
@@ -347,10 +346,30 @@ class Viewer:
     def _flag_color(flag: dict) -> str:
         return T.warn if flag.get("target") == "R1" else T.danger
 
+    def is_shown(self, key: str) -> bool:
+        if key in dict(LOOKS):
+            return self.layers["mesh"] and self.look == key
+        return self.layers[key]
+
     def set_layer(self, key: str, on: bool) -> None:
-        if self.available.get(key):
+        """Switch a layer, or pick a mesh look. Turning a look off goes back to the photo, or to plain."""
+        if not self.available.get(key):
+            return
+        if key not in dict(LOOKS):
             self.layers[key] = on
-            self._apply_layers()
+        elif on:
+            self.look = key
+            self.layers["mesh"] = True
+        elif self.look == key:
+            self.look = "texture" if key != "texture" and self.available["texture"] else "plain"
+        self._apply_layers()
+
+    def show_layers(self, names: set[str]) -> None:
+        """Show exactly these LAYERS, as far as the object has them. A look brings the mesh with it."""
+        self.look = next((k for k in ("support", "texture") if k in names and self.available[k]), "plain")
+        self.layers = {key: key in names and self.available[key] for key, _ in SWITCHES}
+        self.layers["mesh"] = self.available["mesh"] and bool(names & {"mesh", "support", "texture"})
+        self._apply_layers()
 
     def _apply_layers(self) -> None:
         for key in ("raw", "cleaned", "normals", "flags"):
@@ -360,21 +379,14 @@ class Viewer:
             # Polyscope's Python API has no quantity handles, so the active colouring is re-added
             mesh = self.obj.mesh
             m = ps.get_surface_mesh("mesh")
-            show_support = self.layers["support"] and self.available["support"]
-            m.set_enabled(self.layers["mesh"] or show_support)
+            m.set_enabled(self.layers["mesh"])
             m.remove_all_quantities()
-            # Photos already contain the real light, so shading them again would darken them
-            textured = self.layers["texture"] and self.available["texture"] and not show_support
-            m.set_material("flat" if textured else "clay")
-            if show_support:
-                m.add_scalar_quantity(
-                    "support",
-                    np.minimum(mesh.support, SUPPORT_RANGE),
-                    enabled=True,
-                    cmap="viridis",
-                    vminmax=(0.0, SUPPORT_RANGE),
-                )
-            elif textured:
+            # Photos already contain the real light, and the heat map has to match its legend: both stay unlit
+            m.set_material("clay" if self.look == "plain" else "flat")
+            if self.look == "support":
+                colors = heat_colors(mesh.support, SUPPORT_RANGE, [hex_rgb(c) for c in VIRIDIS])
+                m.add_color_quantity("support", colors * relief(mesh)[:, None], enabled=True)
+            elif self.look == "texture":
                 m.add_parameterization_quantity("uv", mesh.corner_uv.reshape(-1, 2), defined_on="corners")
                 m.add_color_quantity(
                     "photo",
@@ -517,7 +529,7 @@ class Viewer:
             self.screenshot()
         for n, (key, _) in enumerate(LAYERS):
             if psim.IsKeyPressed(getattr(psim, f"ImGuiKey_{n + 1}"), False):
-                self.set_layer(key, not self.layers[key])
+                self.set_layer(key, not self.is_shown(key))
 
     # ---------------------------------------------------------------- frame
     def frame(self) -> None:
@@ -536,6 +548,7 @@ class Viewer:
         if self.hand is None or wide:
             bottom = self._quality_card(w)
             self._flags_card(w, bottom + T.card_gap)
+        self._no_model(w, h, wide)
         self._toolbar(w, h)
         self._toast(w)
 
@@ -557,13 +570,14 @@ class Viewer:
         _title("Layers")
         psim.Dummy((0, 2))
         psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, 0.0))
-        for key, label in LAYERS:
-            self._layer_row(key, label)
+        if any(self.available.values()):
+            for key, label in SWITCHES:
+                self._layer_row(key, label)
+                if key == "mesh":
+                    self._look_row()
+        else:
+            _wrapped("Nothing to show for this object.", T.text_muted, psim.GetContentRegionAvail()[0])
         psim.PopStyleVar(1)
-        if self.layers["support"] and self.available["support"]:
-            self._support_legend()
-        if not self.available["raw"] and self.data_root is None:
-            _wrapped("Raw cloud: start with --data <R2 input root>", T.text_muted, psim.GetContentRegionAvail()[0])
         psim.End()
 
     def _object_row(self, i: int, obj: ObjectView) -> bool:
@@ -609,24 +623,93 @@ class Viewer:
         _, th = _measure(label)
         color = T.text if on else (T.text_dim if enabled else T.text_muted)
         _draw_text(dl, (x, y + (h - th) / 2), label, color, bold=on)
-        _switch(dl, x + width - T.toggle_w, y + (h - T.toggle_h) / 2, on, hovered=hovered, enabled=enabled)
+        if enabled:
+            _switch(dl, x + width - T.toggle_w, y + (h - T.toggle_h) / 2, on, hovered=hovered)
+        else:
+            note = "none" if key == "flags" else "not available"
+            nw, nh = _measure(note, size=T.size_caption)
+            _draw_text(dl, (x + width - nw, y + (h - nh) / 2), note, T.text_muted, size=T.size_caption)
         if hovered:
             psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+
+    def _look_row(self) -> None:
+        """Segmented control for the mesh: photo, plain or heat map. Picking one also shows the mesh."""
+        looks = [(key, label) for key, label in LOOKS if self.available[key]]
+        if len(looks) < 2:
+            return
+        x, y = psim.GetCursorScreenPos()
+        width = psim.GetContentRegionAvail()[0]
+        h, seg = T.button_h, width / len(looks)
+        dl = psim.GetWindowDrawList()
+        dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface), T.radius_frame)
+        for i, (key, label) in enumerate(looks):
+            sx = x + i * seg
+            psim.SetCursorScreenPos((sx, y))
+            if psim.InvisibleButton(f"##look_{key}", (seg, h)):
+                self.set_layer(key, True)
+            hovered, on = psim.IsItemHovered(), self.is_shown(key)
+            if on:
+                dl.AddRectFilled((sx, y), (sx + seg, y + h), _u32(T.accent_dim), T.radius_frame)
+                dl.AddRect((sx, y), (sx + seg, y + h), _u32(T.accent), T.radius_frame, 0, 1.0)
+            elif hovered:
+                dl.AddRectFilled((sx, y), (sx + seg, y + h), _u32(T.surface_active), T.radius_frame)
+            if hovered:
+                psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+            tw, th = _measure(label, bold=on)
+            color = T.text if on or hovered else T.text_dim
+            _draw_text(dl, (sx + (seg - tw) / 2, y + (h - th) / 2), label, color, bold=on)
+        psim.Dummy((width, T.gap))
+        if self.is_shown("support"):
+            self._support_legend()
 
     def _support_legend(self) -> None:
         x, y = psim.GetCursorScreenPos()
         width = psim.GetContentRegionAvail()[0]
         dl = psim.GetWindowDrawList()
-        y += 4
+        _, th = _measure("0", size=T.size_caption)
+        _draw_text(dl, (x, y), "Distance to the nearest point", T.text_dim, size=T.size_caption)
+        y += th + 4
         seg = width / (len(VIRIDIS) - 1)
         for i in range(len(VIRIDIS) - 1):
             a, b = _u32(VIRIDIS[i]), _u32(VIRIDIS[i + 1])
-            dl.AddRectFilledMultiColor((x + i * seg, y), (x + (i + 1) * seg, y + 6), a, b, b, a)
-        _draw_text(dl, (x, y + 10), "on the points", T.text_muted, size=T.size_caption)
+            dl.AddRectFilledMultiColor((x + i * seg, y), (x + (i + 1) * seg, y + T.gap), a, b, b, a)
+        y += T.gap + 4
+        _draw_text(dl, (x, y), "on the points", T.text_muted, size=T.size_caption)
         label = f"{SUPPORT_RANGE:g}+ spacings away"
         tw, _ = _measure(label, size=T.size_caption)
-        _draw_text(dl, (x + width - tw, y + 10), label, T.text_muted, size=T.size_caption)
-        psim.Dummy((width, 34))
+        _draw_text(dl, (x + width - tw, y), label, T.text_muted, size=T.size_caption)
+        psim.Dummy((width, 2 * th + 2 * T.gap + 8))
+
+    # ---------------------------------------------------------------- no model
+    def _no_model(self, screen_w: float, screen_h: float, wide: bool) -> None:
+        """Say why there is no model, in the space between the cards. Points, if any, stay in view."""
+        obj = self.obj
+        if obj is None or obj.mesh is not None:
+            return
+        left = T.margin + T.left_width
+        right = screen_w - T.margin - (T.right_width if self.hand is None or wide else T.left_width)
+        if self.hand is not None and wide:
+            left += T.card_gap + T.left_width
+        if obj.cleaned is None and obj.raw is None:
+            y, pivot = screen_h / 2, 0.5
+        else:  # just above the toolbar
+            y, pivot = screen_h - T.margin - T.button_h - 2 * T.gap - T.card_gap, 1.0
+        title, reason, step = no_model_message(obj)
+        lines = [(title, T.text, T.size_value), (reason, T.text_dim, T.size_body), (step, T.text_dim, T.size_body)]
+        room = right - left - 2 * T.card_gap - 2 * T.pad
+        width = min(room, max(_measure(s, bold=i == 0, size=size)[0] for i, (s, _, size) in enumerate(lines)))
+        psim.SetNextWindowPos(((left + right) / 2, y), psim.ImGuiCond_Always, (0.5, pivot))
+        psim.SetNextWindowSize((width + 2 * T.pad, 0))
+        psim.Begin("##no_model", PANEL_FLAGS | psim.ImGuiWindowFlags_NoInputs)
+        for i, (text, color, size) in enumerate(lines):
+            tw, _ = _measure(text, bold=i == 0, size=size)
+            if tw > width:
+                _wrapped(text, color, width, size=size)
+                continue
+            x, top = psim.GetCursorScreenPos()
+            _draw_text(psim.GetWindowDrawList(), (x + (width - tw) / 2, top), text, color, bold=i == 0, size=size)
+            psim.Dummy((width, _measure(text, size=size)[1]))
+        psim.End()
 
     # ---------------------------------------------------------------- camera card
     def _hand_card(self, left: float) -> None:
