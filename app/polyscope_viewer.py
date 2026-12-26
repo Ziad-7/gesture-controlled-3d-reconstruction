@@ -23,7 +23,7 @@ import polyscope.imgui as psim
 from .commands import Command, CommandBus, CommandEvent
 from .gesture_control import POSES, SKELETON, GestureCamera, velocity
 from .gl_texture import Texture
-from .scene import ObjectView, load_info, load_object
+from .scene import ObjectView, find_object, load_info, load_object
 from .theme import THEME, Theme, hex_rgba, scene_rgb, to_linear
 
 LAYERS = [
@@ -42,6 +42,7 @@ VIEWS = {  # azimuth, elevation in degrees (z up, front = -y)
     "Iso": (-55.0, 28.0),
 }
 WIDE_WINDOW = 1560  # narrower than this, the camera card takes the place of the right-hand cards
+SCREENSHOTS = Path("results/screenshots")  # relative to the working directory
 CACHED_OBJECTS = 2  # a textured object takes up to about 200 MB
 ROTATE_STEP_DEG = 20.0
 ZOOM_STEP = 0.82
@@ -211,11 +212,10 @@ class Viewer:
         self.folders = folders
         self.data_root = data_root
         self.bus = bus or CommandBus()
-        self.screenshot_dir = screenshot_dir or (folders[0].parent / "screenshots")
+        self.screenshot_dir = screenshot_dir or SCREENSHOTS
         self.infos = [load_info(f) for f in folders]
         self.cache: dict[Path, ObjectView] = {}  # geometry of the last objects shown
-        names = [f.name for f in folders]
-        self.index = names.index(start) if start in names else 0
+        self.index = find_object(self.infos, start) if start is not None else 0
         self.obj: ObjectView | None = None
         self.layers = {key: False for key, _ in LAYERS}
         self.available = {key: False for key, _ in LAYERS}
@@ -447,9 +447,12 @@ class Viewer:
     def screenshot(self, include_ui: bool = False) -> Path:
         self.screenshot_dir.mkdir(parents=True, exist_ok=True)
         name = self.obj.name if self.obj else "view"
-        path = self.screenshot_dir / f"{name}_{time.strftime('%Y%m%d_%H%M%S')}.png"
+        stem = f"{name}_{time.strftime('%Y%m%d_%H%M%S')}"
+        path, n = self.screenshot_dir / f"{stem}.png", 2
+        while path.exists():  # several in one second
+            path, n = self.screenshot_dir / f"{stem}_{n}.png", n + 1
         ps.screenshot(str(path), transparent_bg=False, include_UI=include_ui)
-        self.toast = (f"Saved {path.name}", time.perf_counter())
+        self.toast = (f"Saved to {path.as_posix()}", time.perf_counter())
         return path
 
     # ---------------------------------------------------------------- hand control

@@ -89,13 +89,14 @@ The input format, method, metrics and results are described in [docs/r3-surface-
 ```bash
 python -m app                                   # results/reconstruction/synthetic
 python -m app --results results/jobs            # results of reconstruct(), newest first
+python -m app --object ring                     # open this object first
 python -m app --gestures                        # control the view with your hand (webcam)
 python -m app --listen 5005                     # also accept gesture commands over UDP
 ```
 
 On Windows, double-click `Run Viewer.cmd` to open the newest results with hand control on.
 
-Keys: ←/→ rotate, ↑/↓ zoom, R reset, Space auto-rotate, G hand control, 1–7 layers, Tab next object, P screenshot.
+Keys: ←/→ rotate, ↑/↓ zoom, R reset, Space auto-rotate, G hand control, 1–7 layers, Tab next object, P screenshot (saved in `results/screenshots/`).
 
 **Hand control** uses the static pose recognizer in [`gestures/static.py`](docs/static-gestures.md). A camera card shows the mirrored preview with the hand skeleton, the pose match, hold progress, camera FPS, inference time, last response and palm width. The object moves while you hold a pose and stops when you release it; reset fires once per hold. The camera runs in its own process (`app/gesture_control.py`), because Polyscope's draw loop leaves no time for a camera thread. Use `--camera 1` for a second camera or `--camera clip.mp4` to replay a recording. Nothing is recorded.
 

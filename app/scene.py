@@ -199,6 +199,24 @@ def load_info(folder: Path) -> ObjectView:
     )
 
 
+def find_object(infos: list[ObjectView], name: str) -> int:
+    """Index of the object called ``name``, ignoring case; the first match wins.
+
+    Display names come first, then folder names, then workflow job folders
+    (``job-xxxx/surface``). An unknown name raises ``ValueError`` listing the choices.
+    """
+    wanted = name.strip().casefold()
+    for names in (
+        [o.name for o in infos],
+        [o.folder.name for o in infos],
+        [o.folder.parent.name if o.folder.name == "surface" else "" for o in infos],
+    ):
+        for i, candidate in enumerate(names):
+            if candidate and candidate.casefold() == wanted:
+                return i
+    raise ValueError(f"unknown object '{name}'. Available: {', '.join(dict.fromkeys(o.name for o in infos))}")
+
+
 def load_object(folder: Path, data_root: Path | None = None) -> ObjectView:
     """Load one result folder. Missing files are tolerated (failed objects have few)."""
     folder = Path(folder)
