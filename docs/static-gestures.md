@@ -20,7 +20,9 @@ This standalone OpenCV demo uses MediaPipe hand landmarks and geometric pose rul
 
 ## Run from the repository root
 
-On Windows with Python 3.13, use PowerShell for the first setup.
+Open PowerShell in the checkout that contains `Run Gestures.cmd`. The model is already at `gestures/gesture_v4_bundle/hand_landmarker.task`. Leave it there so both demos can use it. The static demo needs only `gestures/requirements.txt` and its own local environment.
+
+For the first setup on Windows with Python 3.13, run the following commands.
 
 ```powershell
 py -3.13 -m venv .venv-static

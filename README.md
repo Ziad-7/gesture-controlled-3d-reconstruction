@@ -33,9 +33,9 @@ Triangulation places the matched details in 3D space, producing a point cloud. S
 
 ### From webcam frames to controls
 
-The [static gesture demo](docs/static-gestures.md) and [V4 hybrid recognizer](gestures/README.md) share the command names below. The demo GUI is provisional. Keep the [live feedback and KPIs](docs/static-gestures.md#gui-handoff-for-the-3d-viewer) visible in the final 3D viewer, even in a compact panel.
+For the **live controls and KPI demo**, follow the [static gesture setup](docs/static-gestures.md#run-from-the-repository-root), then launch `Run Gestures.cmd`. It uses MediaPipe landmarks and pose rules. The [V4 hybrid demo](gestures/README.md#v4-hybrid-bundle) uses ResNet-18 and a landmark SVM. Both run from the same checkout and share one hand landmark model.
 
-A ResNet-18 classifier will recognize a hand pose in each webcam frame and return a command and a score. The viewer will apply the command to the displayed mesh.
+Both demos report commands for the viewer. The standalone GUI is provisional. Keep the [camera preview, skeleton and live KPIs](docs/static-gestures.md#gui-handoff-for-the-3d-viewer) visible in a compact panel when integrating the 3D viewer.
 
 | Command | Viewer behavior |
 | --- | --- |
@@ -52,8 +52,8 @@ A ResNet-18 classifier will recognize a hand pose in each webcam frame and retur
 gesture-controlled-3d-reconstruction/
 ├── data/              # Object photos, gesture images, labels and dataset splits
 ├── reconstruction/    # Feature matching, camera geometry and mesh generation
-├── gestures/          # Gesture preprocessing, training and live recognition
-├── models/            # Trained models and weights
+├── gestures/          # Static controls, V4 hybrid demo and shared model bundle
+├── Run Gestures.cmd   # Windows launcher for the static controls after setup
 ├── results/           # Reconstructed meshes, predictions, metrics and figures
 ├── app/               # Interactive 3D viewer and gesture controls
 ├── docs/              # Project documentation, report and presentation
@@ -78,7 +78,7 @@ The input format, method, metrics and results are described in [docs/r3-surface-
 
 The reconstruction experiments will compare SIFT and ORB feature matching and measure the effect of RANSAC on reconstruction. Results will include reconstruction success on unseen objects, reprojection error, and mesh quality.
 
-The gesture experiments will compare ResNet-18 with a HOG + SVM baseline on the same held-out images. Accuracy, macro-F1, and confusion matrices will show which gestures are easiest to distinguish. Live tests will measure response time and unintended commands.
+The [V4 validation results](gestures/README.md#v4-hybrid-bundle) measure classification accuracy and macro-F1. The [static controls replay checks](docs/static-gestures.md#checks-on-recorded-footage) measure which commands fired on development clips. The two evaluations use different data and metrics. Live tests with new participants should measure response time and unintended commands.
 
 ## Limitations
 
