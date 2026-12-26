@@ -10,7 +10,7 @@ import pytest
 import trimesh
 
 from app.commands import Command, CommandBus, listen_udp, send_udp
-from app.scene import discover, find_object, load_info, load_object, read_ply_vertices
+from app.scene import discover, find_object, group_flags, load_info, load_object, read_ply_vertices
 from reconstruction.surface.io import save_point_cloud
 
 
@@ -173,3 +173,11 @@ def test_udp_bridge_delivers_commands():
         events = bus.drain()
         time.sleep(0.01)
     assert events and events[0].command is Command.ZOOM_OUT and events[0].score == 0.77
+
+
+def test_flags_are_grouped_by_type_and_target():
+    kinds = [("hole", "R2"), ("missing", "R1"), ("hole", "R2"), ("missing", "R2"), ("hole", "R2")]
+    flags = [{"type": t, "target": r, "message": str(i)} for i, (t, r) in enumerate(kinds)]
+    assert group_flags(flags) == [[0, 2, 4], [1], [3]]
+    assert group_flags([]) == []
+    assert group_flags([{}, {}]) == [[0, 1]]
