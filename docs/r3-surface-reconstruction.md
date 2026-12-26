@@ -39,7 +39,8 @@ data/reconstruction/<set>/<object>/
 ├── point_cloud.ply   # R2: combined cloud, x y z [red green blue]  (.npz/.npy/.xyz also accepted)
 ├── cameras.json      # R2: intrinsics + poses of every view
 ├── images/           # R1: the photographs named in cameras.json
-└── masks/            # optional: binary object masks with the same file names (.png)
+├── masks/            # optional: binary object masks with the same file names (.png)
+└── depth/            # optional: stereo depth, <photo stem>.npz with `depth` (0 = unknown) and `K`; needed by `tsdf`
 ```
 
 `cameras.json`:
@@ -68,13 +69,46 @@ data/reconstruction/<set>/<object>/
 
 | Step | What it does | Why |
 | --- | --- | --- |
-| 1. Clean | remove duplicates → statistical outlier removal (k=20, 2σ) → keep large connected clusters (radius 4× spacing) → optional voxel down-sampling | removes stray triangulations and background fragments (table, wall) |
+| 1. Clean | remove duplicates → merge clumps (only when the 90th/10th percentile ratio of point gaps exceeds 10) → statistical outlier removal (k=20, 2σ) → keep large connected clusters (radius 4× spacing) → optional voxel down-sampling | removes stray triangulations and background fragments (table, wall). Matched features bunch up on texture (ratio 36 or more on the DTU scans, 3 to 6 on the synthetic objects). Unmerged, the clumps shrink the median spacing and the cluster step deletes sparse parts of the object |
 | 2. Normals | PCA on k=16 neighbours. If the plane-fit residual exceeds 0.7× spacing (clean clouds sit at ~0.6), re-estimate with k=96 | at k=16, normals on the noisy test object were off by a median 49°; at k=96 by 13° |
-| 3. Orientation | MST propagation inside smooth patches (Hoppe et al., 1992). Each patch is flipped by occlusion-aware **camera visibility** votes from R2's poses (coarse point z-buffer per view). Without cameras: MST propagation from an extreme point | orienting every point towards its nearest camera fails inside concave or genus-1 shapes. MST alone fails under noise (40% of normals flipped). The hybrid gave 0% flips on the clean, ring and one-sided objects |
-| 4. Surface | **`poisson`** (default): Poisson reconstruction solved with an FFT on a 128³ grid, then marching cubes. **`sdf`**: signed distance to the k nearest tangent planes, then marching cubes, with voxels far from data left empty | Poisson always closes the surface (watertight) and smooths noise. SDF keeps missing data as holes instead of estimating it |
-| 5. Post-process | drop pieces smaller than 5% of the largest, 5 Taubin smoothing iterations, optional trimming of unsupported faces (`--trim-factor`), consistent outward winding, vertex colours from the cloud | |
+| 3. Orientation | MST propagation inside smooth patches (Hoppe et al., 1992). Each patch is flipped by occlusion-aware **camera visibility** votes from R2's poses (coarse point z-buffer per view). `visibility_orientation` then settles the sign of every point from its own votes, smoothed over the surface, so one wrong MST edge at a sharp ridge can no longer flip everything behind it. Without cameras: MST propagation from an extreme point | orienting every point towards its nearest camera fails inside concave or genus-1 shapes. MST alone fails under noise (40% of normals flipped). The hybrid gave 0% flips on the clean, ring and one-sided objects |
+| 4. Surface | **`poisson`** (default): Poisson reconstruction solved with an FFT on a 128³ grid, then marching cubes. **`sdf`**: signed distance to the k nearest tangent planes, then marching cubes, with voxels far from data left empty. **`tsdf`** (default for dense jobs in `workflow.py`): fuses the stereo depth maps directly, see below | Poisson always closes the surface (watertight) and smooths noise. SDF keeps missing data as holes instead of estimating it |
+| 5. Post-process | drop pieces smaller than 5% of the largest, 5 Taubin smoothing iterations, optional trimming of unsupported faces (`--trim-factor`), optional cleanup after trimming (drop fragments, fill small holes, smooth borders), consistent outward winding, vertex colours from the cloud | |
 | 6. Quality + flags | metrics below, artifact list, missing/distorted regions routed to R1 or R2 | |
 | 7. Figures | a headless rasteriser (OpenCV) renders the mesh with each selected camera's own K, R, t next to the photo | no OpenGL needed, so it runs anywhere |
+
+### Depth-map fusion (`tsdf`)
+
+Every voxel is projected into every depth map (Curless & Levoy, 1996). The signed distance to the measured surface is truncated to a few voxels and averaged with the cosine of the viewing angle as weight.
+
+- Photos that look through a voxel vote for empty space. Voxels outside the object mask of more than 25% of the photos are removed.
+- Triangles only appear where all eight corners of a cell were measured near a surface, so unphotographed sides stay open.
+- `--tsdf-gap` bridges unmeasured gaps up to about twice that many voxels wide. A voxel is bridged only if measured voxels lie on both sides of it along at least two lines, so open borders do not grow.
+- `--fill-holes` closes the remaining holes with a short border. A hole whose centre lies outside the object masks (such as a scissor handle) is treated as real and kept.
+- Without depth maps, or when they cover less than `--min-depth-coverage` of the pixels inside the object masks, the pipeline uses `poisson`. `surface_choice` in `result.json` records the coverage, the method and the reason.
+
+Same depth maps and cloud, 256 grid, workflow settings. Chamfer is the mean distance to the DTU reference scan in mm (`python -m reconstruction.evaluation_dtu`), lower is better. IoU averages all photos (scan55: the four compared photos).
+
+| Object | Depth coverage | Chamfer Poisson → TSDF | F at 1 mm | IoU | Holes |
+| --- | --- | --- | --- | --- | --- |
+| scan24 | 72% | 0.960 → **0.501** | 0.659 → 0.915 | 0.968 → 0.974 | 11 → 14 |
+| scan40 | 83% | 0.827 → **0.610** | 0.728 → 0.866 | 0.977 → 0.974 | 6 → 8 |
+| scan37 | 66% | not usable, cameras are about 5 mm off | – | 0.960 → 0.969 | 12 → 18 |
+| scan55 (validation, run once) | 90% | 0.643 → **0.556** | 0.825 → 0.905 | 0.964 → 0.954 | 1 → 3 |
+| keyboard | 20% | no reference scan | – | **0.898** → 0.798 | 4 → 12 |
+
+On scan37 only TSDF keeps the scissor handles. The keyboard has too little depth, and Poisson spans its gaps better. To find the change-over, the same 3D patches were erased from the depth maps (at half resolution) and the cloud of two scans:
+
+| Object | Coverage left | Chamfer Poisson | Chamfer TSDF | F at 1 mm Poisson / TSDF |
+| --- | --- | --- | --- | --- |
+| scan40 | 61% | 0.890 | 0.911 | 0.713 / 0.770 |
+| scan24 | 54% | 1.039 | 0.845 | 0.672 / 0.824 |
+| scan40 | 41% | 1.470 | 1.982 | 0.641 / 0.595 |
+| scan24 | 35% | 1.564 | 1.896 | 0.593 / 0.618 |
+| scan24 | 21% | 2.642 | 3.227 | 0.427 / 0.409 |
+| scan40 | 24% | 2.943 | 3.384 | 0.390 / 0.363 |
+
+The workflow therefore requires 50% coverage. A 352 grid improves chamfer by another 1 to 4% but doubles the triangles and needs about 2.3 GB of memory.
 
 ### Metrics (`quality.json`, `summary.csv`)
 
@@ -147,13 +181,18 @@ How to read the comparison:
 
 | Flag | Default | Notes |
 | --- | --- | --- |
-| `--method` | `poisson` | `poisson` or `sdf` |
+| `--method` | `poisson` | `poisson`, `sdf` or `tsdf` (needs `depth/`) |
 | `--resolution` | 128 | grid cells per axis. Mesh detail and run time grow with it (256 has 8× the cells of 128) |
 | `--poisson-smoothing` | 1.5 | Gaussian smoothing of the normal field, in voxels |
 | `--trim-factor` | off | delete faces farther than this many spacings from any point (gives an open mesh without estimated regions) |
+| `--min-depth-coverage` | 0 (0.5 in `workflow.py`) | below this share of object pixels with a depth, `tsdf` becomes `poisson` |
+| `--tsdf-truncation`, `--tsdf-smoothing`, `--tsdf-gap` | 3, 0.7, 0 | fusion band, smoothing and bridged gap, in voxels |
+| `--fragment-fraction`, `--fill-holes`, `--border-iterations` | 0 (off) | cleanup after trimming: smallest piece kept (share of the largest), longest hole border to close (share of the object diagonal), border smoothing passes |
+| `--texture`, `--texture-size` | off, 4096 | also write `mesh_textured.glb`: every face takes its pixels from the photo that sees it best, seams are levelled, and unseen faces keep the point colour. On in `reconstruction/workflow.py` for dense clouds |
 | `--sor-k`, `--sor-std-ratio` | 20, 2.0 | statistical outlier removal |
 | `--cluster-radius-factor`, `--min-cluster-fraction` | 4.0, 0.1 | background fragment removal |
 | `--voxel-factor` | 0 (off) | down-sample very dense clouds |
+| `--clump-ratio`, `--clump-merge-fraction` | 10, 0.01 | when to merge clumped points, and the cell size as a fraction of the object size (0 disables merging) |
 | `--normal-k`, `--noisy-normal-k`, `--noisy-ratio` | 16, 96, 0.7 | adaptive normal neighbourhood |
 | `--smoothing-iterations` | 5 | Taubin smoothing |
 | `--tau-factor`, `--far-factor`, `--min-views` | 2, 5, 3 | quality tolerance, unsupported-area distance, R1/R2 routing |

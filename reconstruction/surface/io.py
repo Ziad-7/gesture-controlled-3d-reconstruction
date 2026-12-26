@@ -7,6 +7,7 @@ Input contract (one folder per object, produced by R1 + R2)::
         cameras.json        # R2: camera poses + intrinsics (see ``load_cameras``)
         images/             # R1: original photographs referenced by cameras.json
         masks/              # optional: object masks (same file names, .png)
+        depth/              # optional: dense stereo depth, one <photo stem>.npz per view
 
 ``point_cloud`` may also be ``.npy`` / ``.npz`` (``points`` [, ``colors``]) or
 an ASCII ``.xyz`` / ``.txt`` file with ``x y z [r g b]`` per line.
@@ -15,7 +16,7 @@ an ASCII ``.xyz`` / ``.txt`` file with ``x y z [r g b]`` per line.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -77,6 +78,18 @@ class Camera:
             dist=self.dist,
             registered=self.registered,
         )
+
+
+@dataclass
+class DepthMap:
+    """Depth along the camera's z axis per pixel, 0 where unknown.
+
+    ``camera`` holds the intrinsics and size of the depth map, not of the photo.
+    """
+
+    camera: Camera
+    depth: np.ndarray
+    mask: np.ndarray | None = None
 
 
 @dataclass
@@ -323,6 +336,26 @@ def load_object(object_dir: Path) -> ObjectInput:
         coordinate_system=coordinate_system,
         views_total=views_total,
     )
+
+
+def load_depth_maps(object_dir: Path, cameras: list[Camera]) -> list[DepthMap]:
+    """Depth maps of the registered cameras (``depth/<photo stem>.npz`` with ``depth`` and ``K``)."""
+    import cv2
+
+    maps = []
+    for cam in cameras:
+        path = Path(object_dir) / "depth" / f"{cam.name}.npz"
+        if not cam.registered or not path.exists():
+            continue
+        with np.load(path) as data:
+            depth = np.nan_to_num(data["depth"].astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+            K = np.asarray(data["K"], dtype=np.float64).reshape(3, 3)
+        height, width = depth.shape
+        mask = cv2.imread(str(cam.mask_path), cv2.IMREAD_GRAYSCALE) if cam.mask_path is not None else None
+        if mask is not None:
+            mask = cv2.resize(mask, (width, height), interpolation=cv2.INTER_NEAREST) > 127
+        maps.append(DepthMap(replace(cam, K=K, width=width, height=height), depth, mask))
+    return maps
 
 
 def discover_objects(data_root: Path) -> list[Path]:

@@ -218,3 +218,23 @@ def test_missing_pose_counts_as_attempted_view(tmp_path):
     result = run_object(source, tmp_path / "out")
     assert result["views_registered"] == 1
     assert result["views_total"] == 2
+
+
+def test_clumped_cloud_keeps_its_sparse_areas():
+    """Feature points bunch up on texture; that must not shrink the spacing and delete the rest."""
+    rng = np.random.default_rng(0)
+    even = sphere_points(1500)
+    centres = even[rng.choice(len(even), 40, replace=False)]
+    clumps = (centres[:, None] + rng.normal(scale=5e-4, size=(40, 100, 3))).reshape(-1, 3)
+    cleaned = clean_point_cloud(np.vstack([even, clumps]))
+    gap = np.linalg.norm(even[:, None] - cleaned.points[None], axis=2).min(axis=1)
+    assert (gap < 0.05).mean() > 0.95
+    assert cleaned.spacing > 0.02
+    assert cleaned.steps[1]["step"] == "merge_clumps"
+
+
+def test_even_cloud_is_not_merged():
+    points = sphere_points(1500)
+    cleaned = clean_point_cloud(points)
+    assert "merge_clumps" not in [s["step"] for s in cleaned.steps]
+    assert np.isin(cleaned.points, points).all()
