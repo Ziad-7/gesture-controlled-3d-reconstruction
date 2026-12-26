@@ -23,6 +23,7 @@ import polyscope.imgui as psim
 from .commands import Command, CommandBus, CommandEvent
 from .gesture_control import POSES, SKELETON, GestureCamera, velocity
 from .gl_texture import Texture
+from .pacing import frame_sleep
 from .scene import ObjectView, load_info, load_object
 from .theme import THEME, Theme, hex_rgba, scene_rgb, to_linear
 
@@ -47,6 +48,7 @@ ROTATE_STEP_DEG = 20.0
 ZOOM_STEP = 0.82
 SUPPORT_RANGE = 5.0  # heat map tops out at 5 point spacings (R3's "unsupported" threshold)
 VIRIDIS = ["#440154", "#3B528B", "#21918C", "#5EC962", "#FDE725"]
+ALL_KEYS = range(int(psim.ImGuiKey_NamedKey_BEGIN), int(psim.ImGuiKey_NamedKey_END))
 PANEL_FLAGS = (
     psim.ImGuiWindowFlags_NoDecoration
     | psim.ImGuiWindowFlags_NoMove
@@ -233,6 +235,9 @@ class Viewer:
         self.preview: Texture | None = None
         self.preview_number = -1
         self.last_time = time.perf_counter()
+        self.paced = False  # only run() sleeps between frames; ps.frame_tick() scripts go at full speed
+        self.last_active = self.last_frame = self.last_time
+        self.last_view: tuple | None = None  # camera and window size, to notice any movement
 
     # ---------------------------------------------------------------- setup
     def init(self, width: int = 1600, height: int = 900) -> None:
@@ -524,7 +529,8 @@ class Viewer:
         now = time.perf_counter()
         dt, self.last_time = min(now - self.last_time, 0.1), now
         self._keyboard()
-        for event in self.bus.drain():
+        events = self.bus.drain()
+        for event in events:
             self.apply(event.command)
         self._hand_motion(dt)
         self._animate(dt)
@@ -538,6 +544,39 @@ class Viewer:
             self._flags_card(w, bottom + T.card_gap)
         self._toolbar(w, h)
         self._toast(w)
+        if self.paced:
+            self._pace(bool(events))
+
+    def _is_active(self) -> bool:
+        """True while the user does something or anything on screen moves."""
+        io = psim.GetIO()
+        # Comparing the camera also covers Polyscope's own mouse control and fly-to animations.
+        view = (ps.get_camera_view_matrix().tobytes(), tuple(io.DisplaySize))
+        moved, self.last_view = view != self.last_view, view
+        return bool(
+            moved
+            or self.auto_rotate
+            or self.pending_yaw
+            or self.pending_zoom
+            or self.toast is not None
+            or self.hand is not None
+            or any(io.MouseDelta)
+            or io.MouseWheel
+            or io.MouseWheelH
+            or psim.IsAnyMouseDown()
+            or any(psim.IsKeyDown(key) for key in ALL_KEYS)
+        )
+
+    def _pace(self, commands: bool) -> None:
+        """Sleep out spare time: about 60 fps while active, about 25 when nothing happens."""
+        active = self._is_active()
+        now = time.perf_counter()
+        if active or commands:
+            self.last_active = now
+        wait = frame_sleep(now, self.last_frame, self.last_active)
+        if wait > 0:
+            time.sleep(wait)
+        self.last_frame = time.perf_counter()
 
     # ---------------------------------------------------------------- left card
     def _left_card(self) -> None:
@@ -982,9 +1021,14 @@ class Viewer:
 
     # ---------------------------------------------------------------- run
     def run(self) -> None:
+        # Polyscope's frame limiter spins a full core until the next frame; waiting for the screen does not.
+        ps.set_max_fps(-1)
+        ps.set_enable_vsync(True)
+        self.paced = True
         try:
             ps.show()
         finally:
+            self.paced = False
             self.set_hand_control(False)  # release the camera
 
     def render_to(self, path: Path, frames: int = 30, include_ui: bool = True) -> None:
