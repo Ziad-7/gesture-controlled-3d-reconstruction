@@ -20,9 +20,10 @@ import numpy as np
 import polyscope as ps
 import polyscope.imgui as psim
 
+from .banner import BannerTimer
 from .camera import dolly, orbit
 from .commands import Command, CommandBus, CommandEvent
-from .gesture_control import POSES, SKELETON, GestureCamera, velocity
+from .gesture_control import POSES, SKELETON, GestureCamera, hand_message, is_stale, velocity
 from .gl_texture import Texture
 from .pacing import frame_sleep
 from .scene import ObjectView, find_object, heat_colors, load_info, load_object, no_model_message, relief
@@ -62,6 +63,19 @@ PANEL_FLAGS = (
     | psim.ImGuiWindowFlags_AlwaysAutoResize
 )
 
+BANNER_WIDEST = "Show your whole hand"  # sets the banner's width, so that it stays the same for every message
+SHORTCUTS = [
+    ("← / →", "Rotate"),
+    ("↑ / ↓", "Zoom"),
+    ("R", "Reset view"),
+    ("Space", "Auto-rotate"),
+    ("G", "Hand control"),
+    ("1 – 7", "Layers, mesh look"),
+    ("Tab", "Next object"),
+    ("P", "Screenshot"),
+    ("Right-drag", "Pan"),
+    ("Wheel", "Zoom"),
+]
 BADGE_PAD = 7  # left and right of a badge's text
 NO_LIMIT = 3.4e38  # FLT_MAX: no maximum text width
 
@@ -247,6 +261,9 @@ class Viewer:
         self.hand_velocity = np.zeros(2)  # yaw degrees/s, log zoom/s
         self.preview: Texture | None = None
         self.preview_number = -1
+        self.banner = BannerTimer()
+        self.help_open = False
+        self.help_hovered = False  # mouse on the toolbar's "?" button
         self.last_time = time.perf_counter()
         self.paced = False  # only run() sleeps between frames; ps.frame_tick() scripts go at full speed
         self.last_active = self.last_frame = self.last_time
@@ -506,6 +523,7 @@ class Viewer:
         if self.hand.take_reset():
             self.hand_velocity[:] = 0.0
             self.apply(Command.RESET)
+            self.banner.view_reset(time.perf_counter())
             self.bus.last = CommandEvent(Command.RESET, None, "gesture", time.time())
         command = self.hand_command = self.hand.command()
         if command is Command.NONE:
@@ -549,6 +567,8 @@ class Viewer:
             self.set_hand_control(self.hand is None)
         if psim.IsKeyPressed(psim.ImGuiKey_P, False):
             self.screenshot()
+        if self.help_open and psim.IsKeyPressed(psim.ImGuiKey_Escape, False):
+            self.help_open = False
         for n, (key, _) in enumerate(LAYERS):
             if psim.IsKeyPressed(getattr(psim, f"ImGuiKey_{n + 1}"), False):
                 self.set_layer(key, not self.is_shown(key))
@@ -573,6 +593,7 @@ class Viewer:
             self._flags_card(w, bottom + T.card_gap)
         self._no_model(w, h, wide)
         self._toolbar(w, h)
+        self._hand_banner(w, self._help_card(w, h))
         self._toast(w)
         if self.paced:
             self._pace(bool(events))
@@ -1060,19 +1081,23 @@ class Viewer:
             self.screenshot()
         self._tool_separator()
         self._gesture_pill()
+        psim.SameLine()
+        if self._tool_button("?", active=self.help_open):
+            self.help_open = not self.help_open
+        self.help_hovered = psim.IsItemHovered()
         psim.End()
         psim.PopStyleVar(2)
 
     def _tool_separator(self) -> None:
-        psim.SameLine(0, T.px(10))
+        psim.SameLine(0, T.px(8))
         x, y = psim.GetCursorScreenPos()
         psim.GetWindowDrawList().AddLine((x, y + T.px(8)), (x, y + T.button_h - T.px(8)), _u32(T.border), T.px(1))
         psim.Dummy((T.px(1), T.button_h))
-        psim.SameLine(0, T.px(10))
+        psim.SameLine(0, T.px(8))
 
     def _tool_button(self, label: str, *, active: bool = False) -> bool:
         tw, th = _measure(label, bold=active)
-        w, h = tw + 2 * T.px(12), T.button_h
+        w, h = _measure(label, bold=True)[0] + 2 * T.px(10), T.button_h  # same width when active
         x, y = psim.GetCursorScreenPos()
         clicked = psim.InvisibleButton(f"##tb_{label}", (w, h))
         hovered = psim.IsItemHovered()
@@ -1082,7 +1107,7 @@ class Viewer:
         elif hovered:
             dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover), T.radius_frame)
         color = T.accent_on if active else (T.text if hovered else T.text_dim)
-        _draw_text(dl, (x + T.px(12), y + (h - th) / 2), label, color, bold=active)
+        _draw_text(dl, (x + (w - tw) / 2, y + (h - th) / 2), label, color, bold=active)
         return clicked
 
     def _tool_switch(self, label: str, on: bool) -> bool:
@@ -1100,30 +1125,102 @@ class Viewer:
         return clicked
 
     def _gesture_pill(self) -> None:
+        """Last command, with its score or where it came from. Fixed width, so the toolbar stays put."""
         last = self.bus.last
         fresh = last is not None and time.time() - last.time < 1.5
-        source = last.source if last is not None else "gesture"
         command = last.command.label if last is not None else "waiting"
-        score = f"{100 * last.score:.0f}%" if last is not None and last.score is not None else ""
-        sw, th = _measure(source, size=T.size_caption)
-        cw, _ = _measure(command, bold=True, size=T.size_caption)
-        pw, _ = _measure(score, size=T.size_caption)
+        detail = last.source if last is not None else "gesture"
+        if last is not None and last.score is not None:
+            detail = f"{100 * last.score:.0f}%"
+        size = T.size_caption
+        command_w = max(_measure(c.label, bold=True, size=size)[0] for c in Command)
+        detail_w = max(_measure(s, size=size)[0] for s in ("keyboard", "gesture", "100%"))
+        dw, th = _measure(detail, size=size)
         h = T.button_h
-        pad, gap = T.px(14), T.px(8)
-        w = pad + sw + 2 * gap + cw + (gap + pw if score else 0) + pad
+        pad, gap = T.px(12), T.px(8)
+        w = pad + gap + command_w + gap + detail_w + pad
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
         dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface), h / 2)
         ty = y + (h - th) / 2
-        cx = x + pad
-        _draw_text(dl, (cx, ty), source, T.text_muted, size=T.size_caption)
-        cx += sw + gap
-        dl.AddCircleFilled((cx, y + h / 2), T.px(3), _u32(T.accent if fresh else T.text_muted))
-        cx += gap
-        _draw_text(dl, (cx, ty), command, T.text if fresh else T.text_dim, bold=True, size=T.size_caption)
-        if score:
-            _draw_text(dl, (cx + cw + gap, ty), score, T.text_muted, size=T.size_caption)
+        dl.AddCircleFilled((x + pad, y + h / 2), T.px(3), _u32(T.accent if fresh else T.text_muted))
+        _draw_text(dl, (x + pad + gap, ty), command, T.text if fresh else T.text_dim, bold=True, size=size)
+        _draw_text(dl, (x + w - pad - dw, ty), detail, T.text_muted, size=size)
         psim.Dummy((w, h))
+
+    # ---------------------------------------------------------------- above the toolbar
+    def _place_above(self, screen_w: float, bottom: float, width: float, height: float) -> None:
+        """Place the next window: centred on the screen, but between the side cards."""
+        left, right = T.margin + T.left_width, screen_w - T.margin
+        if self.hand is None:
+            right -= T.right_width
+        elif screen_w >= T.px(WIDE_WINDOW):
+            left += T.card_gap + T.left_width
+            right -= T.right_width
+        else:
+            right -= T.left_width
+        left, right = left + T.card_gap, right - T.card_gap
+        width = min(width, right - left)
+        x = min(max((screen_w - width) / 2, left), right - width)
+        psim.SetNextWindowPos((round(x), bottom - height))
+        psim.SetNextWindowSize((width, height))
+
+    def _help_card(self, screen_w: float, screen_h: float) -> float:
+        """Keyboard and mouse shortcuts. Returns the bottom edge left for the banner."""
+        bottom = screen_h - T.margin - T.button_h - 2 * T.px(8) - T.card_gap
+        if not self.help_open:
+            return bottom
+        row, head = T.size_body + T.px(6), T.size_body + T.px(10)
+        height = 2 * T.pad + head + len(SHORTCUTS) * row - T.px(6)
+        self._place_above(screen_w, bottom, T.px(264), height)
+        psim.Begin("##help", PANEL_FLAGS)
+        x, y = psim.GetCursorScreenPos()
+        dl = psim.GetWindowDrawList()
+        _draw_text(dl, (x, y), "Shortcuts", T.text, bold=True)
+        for i, (keys, action) in enumerate(SHORTCUTS):
+            ty = y + head + i * row
+            _draw_text(dl, (x, ty), keys, T.text)
+            _draw_text(dl, (x + T.px(112), ty), action, T.text_dim)
+        inside = psim.IsWindowHovered() or self.help_hovered  # the button closes it by itself
+        psim.End()
+        if not inside and (psim.IsMouseClicked(0) or psim.IsMouseClicked(1)):
+            self.help_open = False
+        return bottom - height - T.card_gap
+
+    def _hand_banner(self, screen_w: float, bottom: float) -> None:
+        """What the hand is doing, readable from 1-2 m. Follows ``hand_command``, i.e. the real motion."""
+        if self.hand is None:
+            self.banner.clear()
+            return
+        now, snap, message = time.perf_counter(), self.hand.snapshot, None
+        if snap is not None and snap.landmarks is not None and not self.hand.error:
+            message = hand_message(snap, self.hand_command, is_stale(snap, now))
+        banner = self.banner.update(message, self.hand_command is not Command.NONE, now)
+        if banner is None:
+            return
+        size, bar_h, pad = T.px(34), T.px(6), T.px(20)
+        widest = max(_measure(s, bold=True, size=size)[0] for s in (BANNER_WIDEST, banner.title))
+        height = T.px(8) + size + T.px(10) + bar_h + T.px(14)
+        self._place_above(screen_w, bottom, widest + 2 * pad, height)
+        psim.PushStyleVar(psim.ImGuiStyleVar_Alpha, banner.alpha)
+        psim.Begin("##banner", PANEL_FLAGS | psim.ImGuiWindowFlags_NoInputs)
+        x, y = psim.GetWindowPos()
+        width = psim.GetWindowSize()[0]
+        inner = width - 2 * pad
+        dl = psim.GetWindowDrawList()
+        color = {"good": T.good, "warn": T.warn}.get(banner.tone, T.text_dim)
+        tw, _ = _measure(banner.title, bold=True, size=size)
+        if tw > inner:  # a very narrow window
+            size = math.floor(size * inner / tw)
+            tw, _ = _measure(banner.title, bold=True, size=size)
+        _draw_text(dl, (x + (width - tw) / 2, y + T.px(8)), banner.title, color, bold=True, size=size)
+        bar_y = y + height - T.px(14) - bar_h
+        dl.AddRectFilled((x + pad, bar_y), (x + pad + inner, bar_y + bar_h), _u32(T.border), T.px(3))
+        if banner.progress > 0:
+            done = inner * min(1.0, banner.progress)
+            dl.AddRectFilled((x + pad, bar_y), (x + pad + done, bar_y + bar_h), _u32(color), T.px(3))
+        psim.End()
+        psim.PopStyleVar(1)
 
     def _toast(self, screen_w: float) -> None:
         if self.toast is None:

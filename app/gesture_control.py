@@ -36,11 +36,11 @@ SKELETON = (  # MediaPipe landmark chains: thumb, palm, then the four fingers
     (17, 18, 19, 20),
 )
 POSES = {  # recognizer pose -> (name shown to the user, what it does)
-    "three2": ("Thumb + 2 fingers", "Rotate left"),
+    "three2": ("Thumb, index, middle", "Rotate left"),
     "ok": ("OK sign", "Rotate right"),
     "open_palm": ("Open palm", "Zoom in"),
     "fist": ("Fist", "Zoom out"),
-    "three": ("Three fingers", "Reset"),
+    "three": ("Three fingers, thumb tucked", "Reset"),
 }
 
 
@@ -61,6 +61,50 @@ class Snapshot:
     fps: float
     response_ms: float | None  # last confirmed command
     palm_px: float | None
+    hands: int = 0  # hands the detector saw, raised or not
+
+
+@dataclass(frozen=True)
+class HandMessage:
+    """What to tell the user about hand control right now."""
+
+    title: str
+    note: str
+    tone: str  # "idle", "warn" (needs the user, or not confirmed yet) or "good" (it worked)
+    progress: float = 0.0  # 0 to 1
+
+
+def is_stale(snapshot: Snapshot, now: float | None = None) -> bool:
+    """True when the camera has gone quiet, so this frame no longer steers anything."""
+    return (time.perf_counter() if now is None else now) - snapshot.time > STALE_S
+
+
+def hand_message(snapshot: Snapshot | None, command: Command, stale: bool) -> HandMessage:
+    """Status text for the camera card and the command banner.
+
+    ``command`` is what the viewer is doing (``Viewer.hand_command``), not what the last
+    frame asked for. Camera errors are shown separately.
+    """
+    if snapshot is None:
+        return HandMessage("Starting camera…", "This can take a few seconds", "idle")
+    if stale:
+        return HandMessage("Camera paused", "Waiting for the next picture", "warn")
+    if command not in (Command.NONE, Command.RESET):
+        return HandMessage(command.label.capitalize(), "Active", "good", 1.0)
+    if snapshot.turn_hand:
+        return HandMessage("Turn palm forward", "Zoom needs your palm facing the camera", "warn")
+    xy = snapshot.landmarks
+    if xy is None:
+        if snapshot.hands > 1:  # both raised, or neither
+            return HandMessage("Use one hand only", "Raise one and keep the other down", "warn")
+        return HandMessage("Raise one hand", "Palm to the camera, whole hand in view", "idle")
+    if not ((xy >= 0) & (xy < 1)).all():  # the recognizer ignores such a hand
+        return HandMessage("Move your whole hand into view", "Part of it is outside the picture", "warn")
+    if snapshot.pose not in POSES:
+        return HandMessage("Pose not recognized", "Try one of the five poses", "idle")
+    if snapshot.pose == "three" and snapshot.progress >= 1:  # fired once; waiting for the hand to let go
+        return HandMessage("Reset done", "Lower your hand to use it again", "good", 1.0)
+    return HandMessage(POSES[snapshot.pose][1], "Hold still…", "warn", min(1.0, snapshot.progress))
 
 
 def velocity(command: Command) -> tuple[float, float]:
@@ -248,7 +292,7 @@ class GestureCamera:
         """Continuous command to apply right now; NONE if the camera has gone quiet."""
         snap = self.snapshot
         now = time.perf_counter() if now is None else now
-        if snap is None or self.error or now - snap.time > STALE_S or snap.command is Command.RESET:
+        if snap is None or self.error or is_stale(snap, now) or snap.command is Command.RESET:
             return Command.NONE
         return snap.command
 
