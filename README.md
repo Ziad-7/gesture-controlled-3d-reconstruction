@@ -67,7 +67,8 @@ gesture-controlled-3d-reconstruction/
 ├── Run Viewer.cmd     # Windows launcher: 3D viewer with hand control
 ├── Run Gestures.cmd   # Windows launcher: gesture demo without the 3D viewer
 ├── config.yaml        # Pipeline settings
-└── requirements.txt   # Python dependencies
+├── requirements.txt   # Python dependencies
+└── requirements-lock.txt   # exact tested versions, used by Run Viewer.cmd
 ```
 
 ## Surface reconstruction (R3)
@@ -95,7 +96,7 @@ python -m app --gestures                        # control the view with your han
 python -m app --listen 5005                     # also accept gesture commands over UDP
 ```
 
-On Windows, double-click `Run Viewer.cmd` to open the newest results with hand control on. In a fresh clone it opens `results/models/`: the finished keyboard, figurine and five DTU models, with their quality reports.
+**Quick start on Windows:** install 64-bit Python 3.12, 3.13 or 3.14, then double-click `Run Viewer.cmd`. The first run installs the tested package versions (`requirements-lock.txt`) into `.venv-viewer`; later runs open straight away with hand control on. It shows the newest results. In a fresh clone it opens `results/models/`: the finished keyboard, figurine and five DTU models, with their quality reports.
 
 For a projector, `--scale 1.5` enlarges all text and panels together (0.8 to 2, default 1).
 
