@@ -1,0 +1,8 @@
+torch
+torchvision
+mediapipe
+opencv-contrib-python
+numpy
+Pillow
+scikit-learn==1.6.1
+joblib
