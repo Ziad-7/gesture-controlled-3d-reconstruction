@@ -66,8 +66,8 @@ class Snapshot:
 def velocity(command: Command) -> tuple[float, float]:
     """(yaw degrees per second, log zoom per second), same directions as the arrow keys."""
     return {
-        Command.ROTATE_LEFT: (-ROTATE_SPEED, 0.0),
-        Command.ROTATE_RIGHT: (ROTATE_SPEED, 0.0),
+        Command.ROTATE_LEFT: (ROTATE_SPEED, 0.0),
+        Command.ROTATE_RIGHT: (-ROTATE_SPEED, 0.0),
         Command.ZOOM_IN: (0.0, -ZOOM_SPEED),
         Command.ZOOM_OUT: (0.0, ZOOM_SPEED),
     }.get(command, (0.0, 0.0))

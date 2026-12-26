@@ -20,6 +20,7 @@ import numpy as np
 import polyscope as ps
 import polyscope.imgui as psim
 
+from .camera import dolly, orbit
 from .commands import Command, CommandBus, CommandEvent
 from .gesture_control import POSES, SKELETON, GestureCamera, velocity
 from .gl_texture import Texture
@@ -390,32 +391,36 @@ class Viewer:
     def _camera(self) -> np.ndarray:
         return np.asarray(ps.get_view_camera_parameters().get_position(), dtype=float)
 
+    def _aim(self, position: np.ndarray, target: np.ndarray, fly: bool = False) -> None:
+        """Look at ``target`` and make it the pivot of every later turn and zoom, by mouse or command.
+
+        Polyscope keeps this point, and panning moves it along with the view. ``look_at`` alone
+        leaves it somewhere else on the line of sight, so it is set each time.
+        """
+        ps.look_at(position, target, fly_to=fly)
+        ps.set_view_center_raw(target)
+
     def set_view(self, name: str, fly: bool = True) -> None:
         az, el = (math.radians(a) for a in VIEWS[name])
         d = np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)])
         dist = self.radius / math.tan(math.radians(ps.get_vertical_fov_degrees() / 2)) * 1.45
-        ps.look_at(self.center + dist * d, self.center, fly_to=fly)
+        self._aim(self.center + dist * d, self.center, fly)
         self.active_view = name
 
     def _orbit(self, deg: float) -> None:
-        pos = self._camera() - self.center
-        a = math.radians(deg)
-        c, s = math.cos(a), math.sin(a)
-        rot = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-        ps.look_at(self.center + rot @ pos, self.center)
+        pivot = ps.get_view_center()
+        self._aim(orbit(self._camera(), pivot, deg), pivot)
         self.active_view = None
 
     def _dolly(self, log_factor: float) -> None:
-        pos = self._camera() - self.center
-        dist = float(np.linalg.norm(pos))
-        new = float(np.clip(dist * math.exp(log_factor), 0.4 * self.radius, 12 * self.radius))
-        ps.look_at(self.center + pos / max(dist, 1e-9) * new, self.center)
+        pivot = ps.get_view_center()
+        self._aim(dolly(self._camera(), pivot, log_factor, self.radius), pivot)
 
     def apply(self, command: Command) -> None:
         if command is Command.ROTATE_LEFT:
-            self.pending_yaw = max(self.pending_yaw - ROTATE_STEP_DEG, -120)
+            self.pending_yaw = min(self.pending_yaw + ROTATE_STEP_DEG, 120)  # see camera.orbit
         elif command is Command.ROTATE_RIGHT:
-            self.pending_yaw = min(self.pending_yaw + ROTATE_STEP_DEG, 120)
+            self.pending_yaw = max(self.pending_yaw - ROTATE_STEP_DEG, -120)
         elif command is Command.ZOOM_IN:
             self.pending_zoom = max(self.pending_zoom + math.log(ZOOM_STEP), 4 * math.log(ZOOM_STEP))
         elif command is Command.ZOOM_OUT:
@@ -872,7 +877,7 @@ class Viewer:
         out = c - self.center
         n = float(np.linalg.norm(out))
         direction = out / n if n > 1e-9 else np.array([0.0, -1.0, 0.3])
-        ps.look_at(c + direction * 1.6 * self.radius, self.center, fly_to=True)
+        self._aim(c + direction * 1.6 * self.radius, self.center, fly=True)
         self.auto_rotate = False
         self.active_view = None
         self.set_layer("flags", True)
