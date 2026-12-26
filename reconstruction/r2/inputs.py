@@ -22,6 +22,9 @@ class View:
     rays: np.ndarray  # Normalized xy
 
     foreground: np.ndarray | None = None
+    raw: np.ndarray | None = None  # Processed, still distorted
+    lens: str | None = None  # Set only when the focal length came from EXIF
+    nominal: float | None = None  # EXIF focal length in original pixels
 
     @property
     def intrinsics(self):
@@ -34,6 +37,14 @@ class View:
             self.distortion,
         ).reshape(-1, 2)
 
+    def place(self):
+        """Undistort the raw keypoints with the current K and distortion."""
+        if len(self.raw):
+            self.rays = self.normalize(self.raw / self.scale)
+            self.pixels = (
+                self.rays * self.intrinsics.diagonal()[:2] + self.intrinsics[:2, 2]
+            )
+
 
 @dataclass
 class Pair:
@@ -42,18 +53,35 @@ class Pair:
     distances: np.ndarray
 
 
-def calibration(photo, info):
-    if info.get("camera_matrix") is not None:
-        return np.asarray(info["camera_matrix"], float), "calibration"
+def capture_settings(photo):
+    """Upright size, lens, digital zoom and 35 mm focal length of one photo."""
     with Image.open(photo) as image:
-        focal = info.get("focal_35mm") or image.getexif().get_ifd(34665).get(41989)
-        if not focal:
-            raise ValueError(
-                f"{photo}: supply camera_matrix or focal_35mm in camera_info.json"
-            )
-        w, h = image.size
-        if image.getexif().get(274, 1) in (5, 6, 7, 8):
-            h, w = w, h
+        exif = image.getexif()
+        details = exif.get_ifd(34665)
+        size = image.size[::-1] if exif.get(274, 1) in (5, 6, 7, 8) else image.size
+    lens = " ".join(str(v) for v in (exif.get(271), exif.get(272), details.get(37386)))
+    return size, lens, float(details.get(41988) or 1), details.get(41989)
+
+
+def calibration(photo, info):
+    (w, h), lens, zoom, equivalent = capture_settings(photo)
+    if info.get("camera_matrix") is not None:
+        measured = info.get("calibration")  # Written by calibrate_camera.py
+        if measured and (
+            [w, h] != [info["original_width"], info["original_height"]]
+            or (equivalent and [lens, zoom, equivalent] != measured["capture"])
+        ):
+            raise ValueError(f"{photo}: size, lens or zoom differs from the calibration")
+        return np.asarray(info["camera_matrix"], float), "calibration"
+    focal = info.get("focal_35mm")
+    if not focal and equivalent:
+        # Samsung leaves digital zoom out of the 35 mm value. iPhones include it.
+        crop = max(1, zoom) if lens.lower().startswith("samsung") else 1
+        focal = equivalent * crop
+    if not focal:
+        raise ValueError(
+            f"{photo}: supply camera_matrix or focal_35mm in camera_info.json"
+        )
     f = float(focal) * np.hypot(w, h) / np.hypot(36, 24)
     return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]), "35mm approximation"
 
@@ -95,12 +123,11 @@ def load_views(root, method, data=Path("data")):
             source,
             raw,
             np.empty((0, 2)),
+            raw=raw,
         )
-        if len(raw):
-            view.rays = view.normalize(raw / scale)
-            view.pixels = (
-                view.rays * view.intrinsics.diagonal()[:2] + view.intrinsics[:2, 2]
-            )
+        view.place()
+        if source == "35mm approximation" and dist is None:
+            view.lens, view.nominal = capture_settings(photo)[1], K[0, 0]
         if view.mask:
             region = cv2.imread(str(view.mask), cv2.IMREAD_GRAYSCALE)
             if region is None:

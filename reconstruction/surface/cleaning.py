@@ -28,6 +28,27 @@ def median_spacing(points: np.ndarray, sample: int = 20000, seed: int = 0) -> fl
     return spacing
 
 
+def clumping_ratio(points: np.ndarray) -> float:
+    """90th over 10th percentile of nearest-neighbour distance.
+
+    About 3 for evenly sampled surfaces (6 with heavy noise and outliers), and
+    above 35 for triangulated features, which bunch up on textured spots.
+    """
+    if len(points) < 3:
+        return 1.0
+    dist, _ = cKDTree(points).query(points, k=2)
+    low, high = np.percentile(dist[:, 1], [10, 90])
+    if high <= 0:
+        return 1.0
+    return float(high / low) if low > 0 else float("inf")
+
+
+def robust_extent(points: np.ndarray) -> float:
+    """Bounding-box diagonal of the central 96% on each axis (ignores far outliers)."""
+    low, high = np.percentile(points, [2, 98], axis=0)
+    return float(np.linalg.norm(high - low))
+
+
 def remove_duplicates(points: np.ndarray, eps: float) -> np.ndarray:
     """Mask keeping one point per ``eps``-cell (duplicates from multi-view tracks)."""
     if eps <= 0 or len(points) == 0:
@@ -117,8 +138,16 @@ def clean_point_cloud(
     cluster_radius_factor: float = 4.0,
     min_cluster_fraction: float = 0.1,
     voxel_factor: float = 0.0,
+    clump_ratio: float = 10.0,
+    clump_merge_fraction: float = 0.01,
 ) -> CleaningResult:
-    """Run the cleaning chain and record how many points each step removed."""
+    """Run the cleaning chain and record how many points each step removed.
+
+    Clouds with ``clumping_ratio`` above ``clump_ratio`` are first merged into
+    cells of ``clump_merge_fraction`` of the object size. Otherwise the clumps
+    set the median spacing, and every threshold built on it is far too small
+    for the rest of the object. Evenly sampled clouds skip this step.
+    """
     steps: list[dict] = []
 
     def apply(name: str, mask: np.ndarray) -> None:
@@ -130,6 +159,10 @@ def clean_point_cloud(
 
     spacing = median_spacing(points)
     apply("duplicates", remove_duplicates(points, spacing * 1e-3))
+    if clump_merge_fraction > 0 and clumping_ratio(points) > clump_ratio:
+        before = len(points)
+        points, colors = voxel_downsample(points, colors, clump_merge_fraction * robust_extent(points))
+        steps.append({"step": "merge_clumps", "before": before, "removed": before - len(points)})
     if sor_k > 0:
         apply("statistical_outliers", statistical_outlier_mask(points, sor_k, sor_std_ratio))
     spacing = median_spacing(points)

@@ -1,6 +1,6 @@
 """Surface reconstruction from an oriented point cloud.
 
-Two methods, both implicit-surface + marching cubes:
+Three methods, all implicit-surface + marching cubes:
 
 ``poisson`` (default)
     Poisson surface reconstruction (Kazhdan, Bolitho & Hoppe, 2006) solved
@@ -16,15 +16,24 @@ Two methods, both implicit-surface + marching cubes:
     far from any input point are masked out, so missing data stays as holes
     instead of being estimated. The mesh is open whenever the capture was
     incomplete.
+
+``tsdf``
+    Fusion of the stereo depth maps themselves, see ``fusion.py``. Needs
+    ``depth_maps``; the point cloud only sets the bounds.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 import numpy as np
 import trimesh
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
+
+from .fusion import fuse_depth_maps
+from .io import DepthMap
 
 
 def _grid(points: np.ndarray, resolution: int, padding: float) -> tuple[np.ndarray, float]:
@@ -159,6 +168,10 @@ def reconstruct_surface(
     sdf_k: int = 8,
     sdf_max_distance_factor: float = 3.0,
     noise: float = 0.0,
+    depth_maps: list[DepthMap] | None = None,
+    tsdf_truncation: float = 3.0,
+    tsdf_smoothing: float = 0.7,
+    tsdf_gap: int = 0,
 ) -> tuple[trimesh.Trimesh, dict]:
     if method == "poisson":
         verts, faces, info = poisson_fft(points, normals, resolution=resolution, smoothing=smoothing)
@@ -172,8 +185,17 @@ def reconstruct_surface(
             max_distance_factor=sdf_max_distance_factor,
             noise=noise,
         )
+    elif method == "tsdf":
+        verts, faces, info = fuse_depth_maps(
+            depth_maps or [],
+            (points.min(axis=0), points.max(axis=0)),
+            resolution=resolution,
+            truncation=tsdf_truncation,
+            smoothing=tsdf_smoothing,
+            gap=tsdf_gap,
+        )
     else:
-        raise ValueError(f"Unknown method {method!r} (use 'poisson' or 'sdf')")
+        raise ValueError(f"Unknown method {method!r} (use 'poisson', 'sdf' or 'tsdf')")
     if len(faces) == 0:
         raise ValueError("Marching cubes produced an empty surface")
     mesh = trimesh.Trimesh(vertices=verts, faces=faces, process=True)
@@ -203,6 +225,89 @@ def trim_unsupported(mesh: trimesh.Trimesh, points: np.ndarray, max_distance: fl
     trimmed.update_faces(keep)
     trimmed.remove_unreferenced_vertices()
     return trimmed, removed
+
+
+def _borders(mesh: trimesh.Trimesh) -> list[np.ndarray]:
+    """Vertex loops around every opening, in face winding order.
+
+    Openings that touch at a vertex come out as separate loops, so no loop
+    visits a vertex twice.
+    """
+    single = trimesh.grouping.group_rows(mesh.edges_sorted, require_count=1)
+    follow: dict[int, list[int]] = {}
+    for start, end in mesh.edges[single].tolist():
+        follow.setdefault(start, []).append(end)
+    loops = []
+    while follow:
+        path = [next(iter(follow))]
+        position = {path[0]: 0}
+        while path[-1] in follow:
+            ends = follow[path[-1]]
+            vertex = ends.pop()
+            if not ends:
+                del follow[path[-1]]
+            if vertex in position:  # came back: cut the closed part off the path
+                loop = path[position[vertex] :]
+                loops.append(np.array(loop))
+                for v in loop[1:]:
+                    del position[v]
+                path = path[: position[vertex] + 1]
+            else:
+                position[vertex] = len(path)
+                path.append(vertex)
+    return [loop for loop in loops if len(loop) > 2]
+
+
+def fill_small_holes(
+    mesh: trimesh.Trimesh,
+    max_perimeter: float,
+    keep_open: Callable[[np.ndarray], np.ndarray] | None = None,
+) -> tuple[trimesh.Trimesh, int]:
+    """Close openings with a border shorter than ``max_perimeter``. Returns ``(mesh, filled)``.
+
+    ``keep_open`` receives the hole centres and marks real openings.
+    """
+    vertices = np.asarray(mesh.vertices)
+    loops = [
+        loop
+        for loop in _borders(mesh)
+        if np.linalg.norm(vertices[loop] - vertices[np.roll(loop, -1)], axis=1).sum() <= max_perimeter
+    ]
+    if loops and keep_open is not None:
+        real = keep_open(np.array([vertices[loop].mean(axis=0) for loop in loops]))
+        loops = [loop for loop, skip in zip(loops, real, strict=True) if not skip]
+    if not loops:
+        return mesh, 0
+    centers, faces = [], [np.asarray(mesh.faces)]
+    for loop in loops:
+        if len(loop) == 3:
+            faces.append(loop[None, ::-1])
+            continue
+        middle = np.full(len(loop), len(vertices) + len(centers))
+        centers.append(vertices[loop].mean(axis=0))
+        faces.append(np.column_stack([np.roll(loop, -1), loop, middle]))
+    if centers:
+        vertices = np.vstack([vertices, centers])
+    return trimesh.Trimesh(vertices, np.vstack(faces), process=False), len(loops)
+
+
+def smooth_borders(mesh: trimesh.Trimesh, iterations: int) -> trimesh.Trimesh:
+    """Straighten ragged borders by Taubin smoothing along the border only."""
+    loops = _borders(mesh)
+    if not loops:
+        return mesh
+    vertex = np.concatenate(loops)
+    before = np.concatenate([np.roll(loop, 1) for loop in loops])
+    after = np.concatenate([np.roll(loop, -1) for loop in loops])
+    single = np.bincount(vertex, minlength=len(mesh.vertices))[vertex] == 1
+    vertex, before, after = vertex[single], before[single], after[single]  # touching borders stay put
+    vertices = np.array(mesh.vertices)
+    for _ in range(iterations):
+        for step in (0.5, -0.53):  # shrink, then grow back
+            vertices[vertex] += step * ((vertices[before] + vertices[after]) / 2 - vertices[vertex])
+    smooth = mesh.copy()
+    smooth.vertices = vertices
+    return smooth
 
 
 def orient_outward(mesh: trimesh.Trimesh, points: np.ndarray, normals: np.ndarray) -> bool:
@@ -240,7 +345,18 @@ def postprocess_mesh(
     min_component_fraction: float = 0.05,
     smoothing_iterations: int = 5,
     trim_factor: float | None = None,
+    fragment_fraction: float = 0.0,
+    fill_holes: float = 0.0,
+    border_iterations: int = 0,
+    keep_open: Callable[[np.ndarray], np.ndarray] | None = None,
 ) -> tuple[trimesh.Trimesh, dict]:
+    """Clean, orient and colour a raw mesh.
+
+    The last four options work on the trimmed mesh and are off by default:
+    drop pieces below ``fragment_fraction`` of the largest one, fill holes with
+    a border shorter than ``fill_holes`` times the object diagonal (unless
+    ``keep_open`` says they are real) and smooth the remaining borders.
+    """
     info: dict = {}
     mesh, info["removed_components"] = remove_small_components(mesh, min_component_fraction)
     if smoothing_iterations > 0:
@@ -248,6 +364,12 @@ def postprocess_mesh(
     info["trimmed_faces"] = 0
     if trim_factor:
         mesh, info["trimmed_faces"] = trim_unsupported(mesh, points, trim_factor * spacing)
+    if fragment_fraction > 0:
+        mesh, info["removed_fragments"] = remove_small_components(mesh, fragment_fraction)
+    if fill_holes > 0 and len(mesh.faces):
+        mesh, info["filled_holes"] = fill_small_holes(mesh, fill_holes * mesh.scale, keep_open)
+    if border_iterations > 0 and len(mesh.faces):
+        mesh = smooth_borders(mesh, border_iterations)
     mesh.remove_unreferenced_vertices()
     info["flipped_orientation"] = orient_outward(mesh, points, normals)
     transfer_colors(mesh, points, colors)

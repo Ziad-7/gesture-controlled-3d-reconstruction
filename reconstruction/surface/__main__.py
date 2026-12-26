@@ -25,9 +25,11 @@ def _add_settings(parser: argparse.ArgumentParser) -> None:
     for f in fields(Settings):
         flag = "--" + f.name.replace("_", "-")
         if f.name == "method":
-            group.add_argument(flag, choices=["poisson", "sdf"], default=f.default)
+            group.add_argument(flag, choices=["poisson", "sdf", "tsdf"], default=f.default)
         elif f.name == "trim_factor":
             group.add_argument(flag, type=float, default=None)
+        elif isinstance(f.default, bool):
+            group.add_argument(flag, action=argparse.BooleanOptionalAction, default=f.default)
         else:
             group.add_argument(flag, type=type(f.default), default=f.default)
 

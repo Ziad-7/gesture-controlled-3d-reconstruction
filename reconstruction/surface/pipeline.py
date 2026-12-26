@@ -27,11 +27,13 @@ import numpy as np
 
 from .cleaning import clean_point_cloud
 from .flags import find_flags
-from .io import Camera, discover_objects, load_object, save_point_cloud
+from .fusion import depth_coverage
+from .io import Camera, discover_objects, load_depth_maps, load_object, save_point_cloud
 from .meshing import postprocess_mesh, reconstruct_surface
 from .normals import estimate_normals_adaptive, orient_normals
 from .quality import detect_artifacts, grade, mesh_quality
 from .render import render_mesh, side_by_side, silhouette_iou, turntable
+from .texture import save_textured, texture_mesh
 
 
 class ReconstructionError(RuntimeError):
@@ -46,6 +48,8 @@ class Settings:
     cluster_radius_factor: float = 4.0
     min_cluster_fraction: float = 0.1
     voxel_factor: float = 0.0
+    clump_ratio: float = 10.0  # merge clumps when p90/p10 of the point gaps exceeds this
+    clump_merge_fraction: float = 0.01  # cell size as a fraction of the object size; 0 disables
     min_points: int = 500
     # normals
     normal_k: int = 16
@@ -58,9 +62,20 @@ class Settings:
     poisson_smoothing: float = 1.5
     sdf_k: int = 8
     sdf_max_distance_factor: float = 3.0
+    tsdf_truncation: float = 3.0  # voxels
+    tsdf_smoothing: float = 0.7  # voxels
+    min_depth_coverage: float = 0.0  # tsdf below this share of object pixels with depth becomes poisson
+    tsdf_gap: int = 0  # bridge unmeasured gaps up to about twice this many voxels
     min_component_fraction: float = 0.05
     smoothing_iterations: int = 5
     trim_factor: float | None = None
+    # cleanup after trimming, 0 = off
+    fragment_fraction: float = 0.0  # drop pieces below this share of the largest one
+    fill_holes: float = 0.0  # longest border to close, as a fraction of the object diagonal
+    border_iterations: int = 0  # smoothing passes along open borders
+    # photo texture (written as mesh_textured.glb next to the other meshes)
+    texture: bool = False
+    texture_size: int = 4096
     # quality / flags
     tau_factor: float = 2.0
     far_factor: float = 5.0
@@ -111,6 +126,27 @@ def _render_comparisons(mesh, cameras, out_dir: Path, settings: Settings) -> tup
     return figures, (float(np.mean(ious)) if ious else None)
 
 
+def _outside_silhouettes(cameras: list[Camera], share: float = 0.25):
+    """Test for points that lie outside the object mask of more than ``share`` of the photos."""
+    masks = []
+    for cam in cameras:
+        mask = cv2.imread(str(cam.mask_path), cv2.IMREAD_GRAYSCALE) if cam.registered and cam.mask_path else None
+        if mask is not None:
+            masks.append((cam, cv2.resize(mask, (cam.width, cam.height), interpolation=cv2.INTER_NEAREST) > 127))
+
+    def outside(points: np.ndarray) -> np.ndarray:
+        seen, missed = np.zeros(len(points)), np.zeros(len(points))
+        for cam, mask in masks:
+            uv, z = cam.project(points)
+            x, y = np.rint(uv.clip(-1, 1e6)).astype(int).T
+            visible = (z > 0) & (x >= 0) & (y >= 0) & (x < cam.width) & (y < cam.height)
+            seen += visible
+            missed[visible] += ~mask[y[visible], x[visible]]
+        return missed > share * np.maximum(seen, 1)
+
+    return outside
+
+
 def explain_failure(stage: str, error: str) -> str:
     """One-line hint about why a reconstruction broke down."""
     lowered = error.lower()
@@ -152,6 +188,8 @@ def run_object(object_dir: Path, out_dir: Path, settings: Settings | None = None
             cluster_radius_factor=settings.cluster_radius_factor,
             min_cluster_fraction=settings.min_cluster_fraction,
             voxel_factor=settings.voxel_factor,
+            clump_ratio=settings.clump_ratio,
+            clump_merge_fraction=settings.clump_merge_fraction,
         )
         result["cleaning"] = cleaned.as_dict()
         result["clean_points"] = len(cleaned.points)
@@ -178,16 +216,33 @@ def run_object(object_dir: Path, out_dir: Path, settings: Settings | None = None
         save_point_cloud(out_dir / "cleaned_point_cloud.ply", cleaned.points, cleaned.colors, normals)
 
         result["stage"] = "mesh"
+        method, depth_maps = settings.method, None
+        if method == "tsdf":
+            depth_maps = load_depth_maps(object_dir, obj.cameras)
+            coverage = depth_coverage(depth_maps)
+            choice = {"requested": "tsdf", "depth_coverage": coverage}
+            if not any(m.depth.any() for m in depth_maps):
+                method, choice["reason"] = "poisson", f"no depth maps in {object_dir / 'depth'}"
+            elif coverage is not None and coverage < settings.min_depth_coverage:
+                method = "poisson"
+                choice["reason"] = f"depth covers {coverage:.0%} of the object (< {settings.min_depth_coverage:.0%})"
+            if method != "tsdf":
+                depth_maps = None
+            result["surface_choice"] = {**choice, "method": method}
         mesh, mesh_info = reconstruct_surface(
             cleaned.points,
             normals,
             cleaned.spacing,
-            method=settings.method,
+            method=method,
             resolution=settings.resolution,
             smoothing=settings.poisson_smoothing,
             sdf_k=settings.sdf_k,
             sdf_max_distance_factor=settings.sdf_max_distance_factor,
             noise=float(np.median(roughness)),
+            depth_maps=depth_maps,
+            tsdf_truncation=settings.tsdf_truncation,
+            tsdf_smoothing=settings.tsdf_smoothing,
+            tsdf_gap=settings.tsdf_gap,
         )
         mesh, post_info = postprocess_mesh(
             mesh,
@@ -198,6 +253,10 @@ def run_object(object_dir: Path, out_dir: Path, settings: Settings | None = None
             min_component_fraction=settings.min_component_fraction,
             smoothing_iterations=settings.smoothing_iterations,
             trim_factor=settings.trim_factor,
+            fragment_fraction=settings.fragment_fraction,
+            fill_holes=settings.fill_holes,
+            border_iterations=settings.border_iterations,
+            keep_open=_outside_silhouettes(obj.cameras) if settings.fill_holes > 0 else None,
         )
         if len(mesh.faces) == 0:
             raise ReconstructionError("empty surface after post-processing")
@@ -205,6 +264,15 @@ def run_object(object_dir: Path, out_dir: Path, settings: Settings | None = None
         for ext in ("ply", "obj", "glb"):
             mesh.export(out_dir / f"mesh.{ext}")
         result["outputs"] = ["cleaned_point_cloud.ply", "mesh.ply", "mesh.obj", "mesh.glb"]
+
+        if settings.texture:
+            result["stage"] = "texture"
+            try:
+                textured, result["texture"] = texture_mesh(mesh, obj.cameras, atlas_size=settings.texture_size)
+                save_textured(textured, out_dir / "mesh_textured.glb")
+                result["outputs"].append("mesh_textured.glb")
+            except (ValueError, OSError, cv2.error) as exc:  # the untextured mesh is still a valid result
+                result["texture"] = {"error": f"{type(exc).__name__}: {exc}"}
 
         result["stage"] = "quality"
         quality = mesh_quality(

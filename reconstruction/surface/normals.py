@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.sparse import coo_matrix
+from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import breadth_first_order, connected_components, minimum_spanning_tree
+from scipy.sparse.linalg import cg
 from scipy.spatial import cKDTree
 
 from .io import Camera
@@ -184,6 +185,47 @@ def patch_orientation(
     return normals, {"patches": int(count), "unseen_patches": int(unseen.sum())}
 
 
+def visibility_orientation(
+    points: np.ndarray, normals: np.ndarray, votes: np.ndarray, k: int = 12, smoothness: float = 10.0
+) -> np.ndarray:
+    """Let each point's camera votes decide its side, smoothed over the surface.
+
+    A sharp ridge can turn the MST's sign over, and one such edge reverses
+    everything behind it. Here every point has its own evidence instead. The
+    side ``x`` (+1 keeps the normal, -1 flips it) minimises::
+
+        sum_i c_i (x_i - sign(votes_i))^2 + smoothness * sum_ij w_ij (x_i - s_ij x_j)^2
+
+    where ``c`` grows with the net vote, ``s_ij`` is the sign of
+    ``n_i . n_j`` and ``w_ij`` its size (0 beyond 45 degrees, where the sign
+    is not reliable). This is a sparse linear system with one solution, so no
+    start point or order matters. Isolated vote errors (z-buffer leaks, noise)
+    lose to their neighbours, and points without votes follow the nearest
+    points that have them. The input side is a tiny prior for pieces no
+    camera sees. ``smoothness`` has to outvote the strip just behind an
+    object's rim, which the z-buffer tolerance wrongly lets cameras see: 1 is
+    too low for that on the synthetic objects, 10 and 30 both work.
+    """
+    n = len(points)
+    k = int(min(k + 1, n))
+    if k < 2:
+        return normals.copy()
+    _, idx = cKDTree(points).query(points, k=k)
+    rows, cols = np.repeat(np.arange(n), k - 1), idx[:, 1:].ravel()
+    dots = np.einsum("ij,ij->i", normals[rows], normals[cols])
+    limit = np.cos(np.radians(45.0))
+    weights = np.sign(dots) * np.clip((np.abs(dots) - limit) / (1.0 - limit), 0.0, None) * smoothness
+    signed = coo_matrix((weights, (rows, cols)), shape=(n, n)).tocsr()
+    signed = signed + signed.T
+    confidence = np.abs(votes) / (np.abs(votes) + 1.0)
+    prior = 1e-4
+    system = diags(np.asarray(abs(signed).sum(axis=1)).ravel() + confidence + prior) - signed
+    start = np.where(votes < 0, -1.0, 1.0)
+    target = confidence * np.sign(votes) + prior
+    side, _ = cg(system, target, x0=start, rtol=1e-5, maxiter=1000, M=diags(1.0 / system.diagonal()))
+    return np.where(side[:, None] < 0, -normals, normals)
+
+
 def smooth_orientation(points: np.ndarray, normals: np.ndarray, k: int = 12, iterations: int = 10) -> np.ndarray:
     """Flip points whose orientation disagrees with most of their neighbours."""
     normals = normals.copy()
@@ -210,15 +252,19 @@ def orient_normals(
 ) -> tuple[np.ndarray, dict]:
     """Make normals point out of the object.
 
-    With R2's cameras: ``patch_orientation`` (smooth patches oriented by
-    occlusion-aware camera visibility, which handles the inside of a ring or
-    a mug handle and stays stable under triangulation noise). Without
-    cameras: MST propagation (Hoppe et al., 1992). Neighbour voting then
-    removes isolated flips in both cases.
+    With R2's cameras: ``patch_orientation`` gives a first guess for whole
+    smooth patches, then ``visibility_orientation`` lets the occlusion-aware
+    camera votes of each point and its surroundings overrule it, because a
+    point seen by cameras must face them. Without cameras: MST propagation
+    (Hoppe et al., 1992). Neighbour voting then removes isolated flips in both
+    cases. ``reoriented`` reports how much of the first guess was overruled.
     """
     usable = [c for c in (cameras or []) if c.registered]
     if not usable or not spacing:
         oriented = propagate_orientation(points, normals, k)
         return smooth_orientation(points, oriented, k), {"orientation": "mst"}
-    oriented, info = patch_orientation(points, normals, usable, spacing, noise, k)
-    return smooth_orientation(points, oriented, k), {"orientation": "camera_visibility_patches", **info}
+    guess, info = patch_orientation(points, normals, usable, spacing, noise, k)
+    votes = visibility_votes(points, guess, usable, spacing, noise)
+    oriented = smooth_orientation(points, visibility_orientation(points, guess, votes, k), k)
+    info["reoriented"] = float(np.mean(np.einsum("ij,ij->i", oriented, guess) < 0))
+    return oriented, {"orientation": "camera_visibility_patches", **info}

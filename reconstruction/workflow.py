@@ -8,12 +8,32 @@ import cv2
 import yaml
 
 from .r1.pipeline import run_pipeline
+from .r2.dense import densify
 from .r2.run import run as reconstruct_points
-from .surface import run_object
+from .surface import Settings, run_object
+
+# Fuse the stereo depth maps directly: sharper and closer to the DTU scans than
+# Poisson on the merged cloud. When less than half of the object has a depth, Poisson
+# is used instead because it spans the gaps (measurements in docs/r3-surface-reconstruction.md);
+# the trim then removes the surface it invents on sides that no photo covers.
+DENSE_SURFACE = dict(
+    method="tsdf",
+    min_depth_coverage=0.5,
+    resolution=256,
+    tsdf_gap=5,
+    trim_factor=6.0,
+    fragment_fraction=0.02,
+    fill_holes=0.08,
+    border_iterations=3,
+    texture=True,
+)
 
 
-def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config=None):
-    """Reconstruct a named dataset from the repository root. Return a JSON-ready summary."""
+def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config=None, dense=True):
+    """Reconstruct a named dataset from the repository root. Return a JSON-ready summary.
+
+    ``dense=False`` skips multi-view stereo and meshes the matched features only.
+    """
     if not name or name in {".", ".."} or Path(name).name != name:
         raise ValueError("Expected one object name")
     output = Path(output)
@@ -51,11 +71,20 @@ def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config
         result["cloud"] = str(handoff / name / "point_cloud.npz")
         result["cameras"] = str(handoff / name / "cameras.json")
 
+        surface_settings = Settings()
+        if dense:
+            stage("dense")
+            result["dense"] = densify(handoff / name)
+            if result["dense"]["used"]:
+                surface_settings = Settings(**DENSE_SURFACE)
+
         stage("surface")
         folder = job / "surface"
-        surface = run_object(handoff / name, folder)
+        surface = run_object(handoff / name, folder, surface_settings)
         result["surface_report"] = str(folder / "result.json")
         if surface["status"] == "success":
+            textured = folder / "mesh_textured.glb"
+            result["textured_mesh"] = str(textured) if textured.exists() else None
             result.update(
                 status="success",
                 stage="done",

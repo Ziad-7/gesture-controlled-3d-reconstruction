@@ -64,6 +64,8 @@ def observations(points, tracks, views, poses):
 def grow(seed, tracks, views, robust):
     poses = dict(seed)
     best = {}
+    for i in list(poses)[:-1]:
+        extend_points(tracks, views, poses, i, best)
     while True:
         points = extend_points(tracks, views, poses, next(reversed(poses)), best)
         support = {

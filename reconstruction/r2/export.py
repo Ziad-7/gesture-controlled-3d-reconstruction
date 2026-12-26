@@ -36,8 +36,10 @@ def export(folder, views, poses, points, tracks, visible):
             image = cv2.remap(image, *maps, cv2.INTER_LINEAR)
             if mask is not None:
                 mask = cv2.remap(mask, *maps, cv2.INTER_NEAREST)
-            name = view.image.stem + ".png"
-            if not cv2.imwrite(str(folder / "images" / name), image):
+            # A fitted lens rewrites every photo. JPEG keeps large phone sets small.
+            name = view.image.stem + (".jpg" if view.lens else ".png")
+            quality = [cv2.IMWRITE_JPEG_QUALITY, 97] if view.lens else []
+            if not cv2.imwrite(str(folder / "images" / name), image, quality):
                 raise OSError(name)
         else:
             shutil.copyfile(view.image, folder / "images" / name)

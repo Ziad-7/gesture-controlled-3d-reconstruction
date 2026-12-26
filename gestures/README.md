@@ -1,21 +1,36 @@
-# G2 gesture recognition handoff
+# Gesture recognition and viewer controls
 
-Use the V4 hybrid bundle. It combines MediaPipe hand detection, ResNet-18 and
+## Choose a demo
+
+Run one demo at a time from a single checkout. Both use `gestures/gesture_v4_bundle/hand_landmarker.task`.
+
+| Goal | Setup and entry point |
+| --- | --- |
+| Try the five static poses, command confirmation and live dashboard | [Static controls setup](../docs/static-gestures.md#run-from-the-repository-root), then `Run Gestures.cmd` |
+| Try the trained ResNet-18 and landmark SVM classifier | [V4 setup](#run-the-v4-webcam-demo), then `gestures/project_gesture.py` |
+
+For the static controls, use [`gestures.static.Recognizer`](../docs/static-gestures.md#merge-into-the-team-application) in the viewer.
+The GUI is provisional. Keep the webcam preview, hand skeleton, command feedback and all
+[live KPIs](../docs/static-gestures.md#gui-handoff-for-the-3d-viewer) visible in the merged viewer.
+A small panel is enough. The viewer should own one camera stream and use one recognizer at a time.
+
+## V4 hybrid bundle
+
+V4 combines MediaPipe hand detection, ResNet-18 and
 a landmark SVM. Validation accuracy was 69.77% and macro F1 was 73.32%.
 V5 full ResNet fine tuning reached about 71.7% macro F1 in the available
 training logs. Check its final history if later epochs improved.
 V4 was selected on one validation participant. It has no independent test score.
 
-## Run the webcam demo
+## Run the V4 webcam demo
 
-Extract the ZIP, open PowerShell in the extracted `G2_Viewer_Handoff` folder,
-and run:
+Open PowerShell in the repository root. The V4 bundle is included in the checkout.
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-gesture.txt
-.\.venv\Scripts\python.exe project_gesture.py
+.\.venv\Scripts\python.exe -m pip install -r gestures\requirements-gesture.txt
+.\.venv\Scripts\python.exe gestures\project_gesture.py
 ```
 
 If Python 3.13 packages are unavailable, use Python 3.11 or 3.12 for the
@@ -26,10 +41,10 @@ The window shows the stable command and the raw label and score. Hold each
 pose for a few seconds, then relax your hand. Check all six classes and note
 unintended commands. Scores are not calibrated probabilities.
 
-## Integrate with the 3D viewer
+## Integrate V4 with the 3D viewer
 
-Keep `gesture_v4_bundle/`, `gesture_fusion_v4.py` and `project_gesture.py`
-on the Python import path. Create the recognizer and stabilizer once:
+The snippet below assumes `gestures/` is the working directory and is on the Python import path.
+Keep `gesture_v4_bundle/` beside `project_gesture.py` and `gesture_fusion_v4.py`. Create the recognizer and stabilizer once.
 
 ```python
 from project_gesture import GestureRecognizer, StableCommands

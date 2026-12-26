@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from reconstruction.r2.dense import densify
 from reconstruction.r2.run import run
 
 
@@ -11,6 +12,9 @@ def main():
     parser.add_argument("--method", choices=["SIFT", "ORB", "both"], default="SIFT")
     parser.add_argument(
         "--compare", action="store_true", help="Also fit without RANSAC"
+    )
+    parser.add_argument(
+        "--dense", action="store_true", help="Densify the R3 export with stereo"
     )
     parser.add_argument(
         "--output", type=Path, default=Path("data/reconstruction/objects")
@@ -24,6 +28,11 @@ def main():
         default=Path("results"),
         help="Parent of r1 and r2 result folders",
     )
+    parser.add_argument(
+        "--basic-fit",
+        action="store_true",
+        help="Earlier fit: one iterative adjustment, EXIF focal length unchanged",
+    )
     args = parser.parse_args()
     methods = ["SIFT", "ORB"] if args.method == "both" else [args.method]
     failed = False
@@ -34,7 +43,15 @@ def main():
                 marks = args.landmarks / f"{name}.json" if args.landmarks else None
                 if marks and not marks.is_file():
                     raise FileNotFoundError(marks)
-                report = run(name, method, robust, handoff, marks, args.results)
+                report = run(
+                    name,
+                    method,
+                    robust,
+                    handoff,
+                    marks,
+                    args.results,
+                    accurate=not args.basic_fit,
+                )
                 print(
                     name,
                     method,
@@ -50,6 +67,8 @@ def main():
                 )
                 if handoff and not report["exported"]:
                     failed = True
+                elif handoff and args.dense:
+                    print(name, "dense", densify(handoff / name), flush=True)
     return int(failed)
 
 
