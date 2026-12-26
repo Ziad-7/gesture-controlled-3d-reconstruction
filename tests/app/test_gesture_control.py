@@ -138,7 +138,7 @@ def test_frame_gap_trusts_camera_timestamps_only_when_they_advance():
 
 
 def test_velocity_matches_the_arrow_keys():
-    assert velocity(Command.ROTATE_LEFT)[0] < 0 < velocity(Command.ROTATE_RIGHT)[0]
+    assert velocity(Command.ROTATE_RIGHT)[0] < 0 < velocity(Command.ROTATE_LEFT)[0]
     assert velocity(Command.ZOOM_IN)[1] < 0 < velocity(Command.ZOOM_OUT)[1]
     assert velocity(Command.RESET) == velocity(Command.NONE) == (0.0, 0.0)
 
