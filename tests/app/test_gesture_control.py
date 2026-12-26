@@ -3,13 +3,25 @@
 import multiprocessing
 import threading
 import time
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from app.commands import Command
-from app.gesture_control import STALE_S, GestureCamera, frame_gap, parse_source, run_camera, velocity
+from app.gesture_control import (
+    POSES,
+    STALE_S,
+    GestureCamera,
+    Snapshot,
+    frame_gap,
+    hand_message,
+    is_stale,
+    parse_source,
+    run_camera,
+    velocity,
+)
 
 
 class FakeCapture:
@@ -150,3 +162,70 @@ def test_parse_source(tmp_path):
     assert parse_source(str(video)) == str(video)
     with pytest.raises(ValueError):
         parse_source(str(tmp_path / "missing.mp4"))
+
+
+SNAP = Snapshot(  # one whole hand in view that shows no known pose
+    number=1,
+    time=100.0,
+    preview=np.zeros((180, 240, 3), np.uint8),
+    landmarks=np.full((21, 2), 0.5),
+    pose="no_command",
+    score=0.6,
+    command=Command.NONE,
+    progress=0.0,
+    turn_hand=False,
+    inference_ms=9.0,
+    fps=30.0,
+    response_ms=None,
+    palm_px=80.0,
+)
+
+
+def _snap(**changes):
+    return replace(SNAP, **changes)
+
+
+LEFT = {"pose": "three2", "command": Command.ROTATE_LEFT, "progress": 1.0}
+CUT_OFF = np.vstack([np.full((20, 2), 0.5), [[0.5, 1.02]]])
+
+
+@pytest.mark.parametrize(
+    "snapshot, command, stale, title, tone, progress",
+    [
+        (None, Command.NONE, False, "Starting camera…", "idle", 0.0),
+        (_snap(landmarks=None), Command.NONE, False, "Raise one hand", "idle", 0.0),
+        (_snap(landmarks=None, hands=1), Command.NONE, False, "Raise one hand", "idle", 0.0),
+        (_snap(landmarks=None, hands=2), Command.NONE, False, "Use one hand only", "warn", 0.0),
+        (_snap(landmarks=CUT_OFF), Command.NONE, False, "Move your whole hand into view", "warn", 0.0),
+        (_snap(landmarks=-CUT_OFF), Command.NONE, False, "Move your whole hand into view", "warn", 0.0),
+        (_snap(turn_hand=True), Command.NONE, False, "Turn palm forward", "warn", 0.0),
+        (_snap(), Command.NONE, False, "Pose not recognized", "idle", 0.0),
+        (_snap(pose="three2", progress=0.4), Command.NONE, False, "Rotate left", "warn", 0.4),
+        (_snap(pose="three", progress=0.4), Command.NONE, False, "Reset", "warn", 0.4),
+        (_snap(**LEFT), Command.ROTATE_LEFT, False, "Rotate left", "good", 1.0),
+        (_snap(pose="three", progress=1.0, command=Command.RESET), Command.NONE, False, "Reset done", "good", 1.0),
+        (_snap(pose="three", progress=1.0), Command.NONE, False, "Reset done", "good", 1.0),
+        (_snap(**LEFT), Command.NONE, True, "Camera paused", "warn", 0.0),
+        (_snap(landmarks=None), Command.NONE, True, "Camera paused", "warn", 0.0),
+    ],
+)
+def test_hand_message(snapshot, command, stale, title, tone, progress):
+    message = hand_message(snapshot, command, stale)
+    assert (message.title, message.tone, message.progress) == (title, tone, progress)
+    assert message.note
+
+
+def test_hand_message_is_green_only_for_what_the_viewer_does():
+    """The frame asks for a rotation but the viewer is not turning."""
+    message = hand_message(_snap(**LEFT), Command.NONE, False)
+    assert message.tone == "warn" and message.note != "Active"
+
+
+@pytest.mark.parametrize("pose", POSES)
+def test_a_pose_is_amber_until_confirmed(pose):
+    assert hand_message(_snap(pose=pose, progress=0.99), Command.NONE, False).tone == "warn"
+
+
+def test_a_frame_goes_stale():
+    assert not is_stale(_snap(), 100.0 + STALE_S * 0.9)
+    assert is_stale(_snap(), 100.0 + STALE_S * 1.1)
