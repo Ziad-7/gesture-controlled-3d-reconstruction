@@ -74,8 +74,9 @@ def _viewer_side(messages):
     cam._conn, theirs = multiprocessing.Pipe(duplex=False)
     sender = threading.Thread(target=lambda: ([theirs.send(m) for m in messages], theirs.close()))
     sender.start()  # previews can exceed the pipe buffer, so send and receive at the same time
-    while sender.is_alive() or (not cam.error and cam._conn.poll()):
+    while sender.is_alive():
         cam.poll()
+    cam.poll()  # what arrived last, and the end of the pipe
     return cam
 
 

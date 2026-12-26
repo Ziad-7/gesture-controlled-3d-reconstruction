@@ -84,7 +84,7 @@ The input format, method, metrics and results are described in [docs/r3-surface-
 
 ## Interactive viewer
 
-`app/` opens the R3 results in a 3D window. You can switch between objects, toggle layers (raw cloud, cleaned cloud, normals, mesh, support-distance heat map, flagged regions, photo texture), read the quality metrics and flags next to the model, and orbit it with the mouse, the keyboard or gesture commands.
+`app/` opens the R3 results in a 3D window. You can switch between objects, toggle layers (raw cloud, cleaned cloud, normals, mesh, flagged regions), draw the mesh with its photo texture, plain or as a support-distance heat map, read the quality metrics and flags next to the model, and orbit it with the mouse, the keyboard or gesture commands.
 
 ```bash
 python -m app                                   # results/reconstruction/synthetic
@@ -98,7 +98,7 @@ On Windows, double-click `Run Viewer.cmd` to open the newest results with hand c
 
 For a projector, `--scale 1.5` enlarges all text and panels together (0.8 to 2, default 1).
 
-Keys: ←/→ rotate, ↑/↓ zoom, R reset, Space auto-rotate, G hand control, 1–7 layers, Tab next object, P screenshot (saved in `results/screenshots/`).
+Keys: ←/→ rotate, ↑/↓ zoom, R reset, Space auto-rotate, G hand control, 1–4 and 6 layers (raw, cleaned, normals, mesh, flags), 5 heat map, 7 photo texture, Tab next object, P screenshot (saved in `results/screenshots/`).
 
 **Hand control** uses the static pose recognizer in [`gestures/static.py`](docs/static-gestures.md). A camera card shows the mirrored preview with the hand skeleton, the pose match, hold progress, camera FPS, inference time, last response and palm width. The object moves while you hold a pose and stops when you release it; reset fires once per hold. The camera runs in its own process (`app/gesture_control.py`), because Polyscope's draw loop leaves no time for a camera thread. Use `--camera 1` for a second camera or `--camera clip.mp4` to replay a recording. Nothing is recorded.
 

@@ -47,7 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--scale", type=parse_scale, default=1.0, help="text and panel size, 0.8 to 2 (1.5 for a projector)"
     )
-    ap.add_argument("--layers", help="comma-separated layers to show first (raw,cleaned,normals,mesh,support,flags)")
+    ap.add_argument(
+        "--layers", help="comma-separated layers to show first (raw,cleaned,normals,mesh,support,flags,texture)"
+    )
     ap.add_argument("--view", choices=["Front", "Side", "Top", "Iso"], help="starting view")
     ap.add_argument("--render", type=Path, help="save a screenshot (with UI) and exit instead of opening the window")
     args = ap.parse_args(argv)
@@ -76,8 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         unknown = wanted - {key for key, _ in LAYERS}
         if unknown:
             ap.error(f"unknown layers: {', '.join(sorted(unknown))}")
-        viewer.layers = {key: key in wanted for key, _ in LAYERS}
-        viewer._apply_layers()
+        viewer.show_layers(wanted)
     if args.view:
         viewer.set_view(args.view, fly=False)
     if args.gestures:

@@ -238,6 +238,39 @@ def load_object(folder: Path, data_root: Path | None = None) -> ObjectView:
     return obj
 
 
+def heat_colors(values: np.ndarray, limit: float, stops) -> np.ndarray:
+    """Colour each value in 0..limit along evenly spaced RGB stops, the way the legend blends them."""
+    stops = np.asarray(stops, dtype=float)
+    t = np.clip(np.asarray(values, dtype=float) / limit, 0.0, 1.0)
+    at = np.linspace(0.0, 1.0, len(stops))
+    return np.stack([np.interp(t, at, stops[:, c]) for c in range(3)], axis=1)
+
+
+def relief(mesh: MeshData, depth: float = 0.2) -> np.ndarray:
+    """Per-vertex brightness in 1-depth..1 from a soft light above, so an unlit mesh still shows its shape."""
+    normals = trimesh.Trimesh(mesh.vertices, mesh.faces, process=False).vertex_normals
+    light = np.array([0.35, -0.6, 0.72])
+    return 1.0 - depth * (0.5 - 0.5 * normals @ (light / np.linalg.norm(light)))
+
+
+def no_model_message(obj: ObjectView) -> tuple[str, str, str]:
+    """Title, plain reason and next step for an object without a mesh."""
+    photos = "Take more overlapping photos, then rebuild."
+    error = (obj.error or "").lower()
+    if obj.ok:
+        reason, step = "The model file is missing from the results.", "Rebuild this object."
+    elif "too few points" in error or obj.stage == "normals":
+        reason, step = "Too few 3D points were found in the photos.", photos
+    elif "zero extent" in error or "empty surface" in error:
+        reason, step = "The points found do not form a solid shape.", photos
+    elif obj.stage == "load":
+        reason, step = "Some input files are missing or damaged.", "Check the photos, then rebuild."
+    else:
+        reason = f"The build stopped at the {obj.stage} stage." if obj.stage else "The build did not finish."
+        step = "Try to rebuild this object."
+    return "No 3D model", reason, step
+
+
 def discover(results_root: Path) -> list[Path]:
     """Object folders under ``results_root`` (anything holding a result.json).
 
