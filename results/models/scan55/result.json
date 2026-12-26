@@ -1,0 +1,284 @@
+{
+  "object": "scan55",
+  "status": "success",
+  "stage": "done",
+  "error": null,
+  "raw_points": 52074,
+  "views_total": 36,
+  "views_registered": 36,
+  "coordinate_system": {
+    "convention": "opencv",
+    "units": "initial baseline = 1",
+    "origin_image_id": 9,
+    "axes": "x right, y down, z forward in first seed camera",
+    "transform": "X_camera = R @ X_world + t"
+  },
+  "cleaning": {
+    "spacing": 0.007882226451885504,
+    "points_out": 50732,
+    "steps": [
+      {
+        "step": "duplicates",
+        "before": 52074,
+        "removed": 0
+      },
+      {
+        "step": "statistical_outliers",
+        "before": 52074,
+        "removed": 646
+      },
+      {
+        "step": "small_clusters",
+        "before": 51428,
+        "removed": 696
+      }
+    ]
+  },
+  "clean_points": 50732,
+  "normals": {
+    "normal_k": 16,
+    "roughness_ratio": 0.10105206476646897,
+    "orientation": "camera_visibility_patches",
+    "patches": 1,
+    "unseen_patches": 0,
+    "reoriented": 0.0
+  },
+  "surface_choice": {
+    "requested": "tsdf",
+    "depth_coverage": 0.8973032929730979,
+    "method": "tsdf"
+  },
+  "meshing": {
+    "voxel_size": 0.009664393775730126,
+    "iso_value": 0.0,
+    "resolution": 256,
+    "depth_maps": 36,
+    "measured_voxels": 463074,
+    "carved_voxels": 10591,
+    "bridged_voxels": 64860,
+    "method": "tsdf",
+    "removed_components": 34,
+    "trimmed_faces": 0,
+    "removed_fragments": 0,
+    "filled_holes": 12,
+    "flipped_orientation": false
+  },
+  "outputs": [
+    "cleaned_point_cloud.ply",
+    "mesh.ply",
+    "mesh.obj",
+    "mesh.glb",
+    "mesh_textured.glb"
+  ],
+  "texture": {
+    "photos_used": 36,
+    "patches": 2346,
+    "textured_area_fraction": 0.9968281751590359,
+    "atlas": [
+      4096,
+      1855
+    ],
+    "photo_scale": 1.0
+  },
+  "grade": "good",
+  "quality": {
+    "vertices": 77090,
+    "triangles": 151961,
+    "watertight": false,
+    "winding_consistent": true,
+    "euler_number": -1,
+    "components": 1,
+    "holes": 3,
+    "boundary_edges": 2221,
+    "non_manifold_edges": 0,
+    "degenerate_triangles": 0,
+    "spike_edges": 0,
+    "surface_area": 4.650819809875225,
+    "volume": null,
+    "bbox_extent": [
+      1.6261208655574477,
+      2.32348144128211,
+      1.84260067460758
+    ],
+    "spacing": 0.007882226451885504,
+    "tau": 0.015764452903771008,
+    "accuracy": {
+      "mean": 0.5417018090025113,
+      "median": 0.5260199509963152,
+      "p95": 0.880732000753943
+    },
+    "completeness": {
+      "mean": 0.5087569230179677,
+      "median": 0.4476848030468504,
+      "p95": 0.9825200370450942
+    },
+    "precision": 0.99421,
+    "recall": 0.9900851533548845,
+    "fscore": 0.9921432894221373,
+    "unsupported_area_fraction": 9.458670755518553e-06,
+    "roughness_ratio": 0.10105206476646897,
+    "silhouette_iou": 0.9536202890515596
+  },
+  "artifacts": [
+    "not watertight: 3 hole(s), 2221 boundary edges"
+  ],
+  "flags": [
+    {
+      "type": "hole",
+      "target": "R2",
+      "centroid": [
+        -0.2593447630455012,
+        -0.18979697187392894,
+        4.805188993888163
+      ],
+      "size": 18.192947045265043,
+      "size_unit": "perimeter",
+      "views_seeing": [
+        "000000",
+        "000001",
+        "000003",
+        "000004",
+        "000005",
+        "000007",
+        "000008",
+        "000010",
+        "000011",
+        "000012",
+        "000014",
+        "000015",
+        "000016",
+        "000018",
+        "000019",
+        "000021",
+        "000022",
+        "000023",
+        "000025",
+        "000026",
+        "000027",
+        "000029",
+        "000030",
+        "000032",
+        "000033",
+        "000034",
+        "000036",
+        "000037",
+        "000038",
+        "000040",
+        "000041",
+        "000043",
+        "000044",
+        "000045",
+        "000047",
+        "000048"
+      ],
+      "message": "seen by 36 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+    },
+    {
+      "type": "hole",
+      "target": "R2",
+      "centroid": [
+        0.11545270500396956,
+        -0.17072358503483429,
+        5.189236828463869
+      ],
+      "size": 0.42666386128670364,
+      "size_unit": "perimeter",
+      "views_seeing": [
+        "000000",
+        "000001",
+        "000003",
+        "000004",
+        "000005",
+        "000007",
+        "000008",
+        "000010",
+        "000011",
+        "000012",
+        "000014",
+        "000015",
+        "000016",
+        "000018",
+        "000019",
+        "000021",
+        "000022",
+        "000023",
+        "000025",
+        "000026",
+        "000027",
+        "000029",
+        "000030",
+        "000032",
+        "000033",
+        "000034",
+        "000036",
+        "000037",
+        "000038",
+        "000040",
+        "000041",
+        "000043",
+        "000044",
+        "000045",
+        "000047",
+        "000048"
+      ],
+      "message": "seen by 36 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+    },
+    {
+      "type": "hole",
+      "target": "R2",
+      "centroid": [
+        0.14629691983566476,
+        0.04122215494727299,
+        5.347199487945608
+      ],
+      "size": 0.33279781180362883,
+      "size_unit": "perimeter",
+      "views_seeing": [
+        "000000",
+        "000001",
+        "000003",
+        "000004",
+        "000005",
+        "000007",
+        "000008",
+        "000010",
+        "000011",
+        "000012",
+        "000014",
+        "000015",
+        "000016",
+        "000018",
+        "000019",
+        "000021",
+        "000022",
+        "000023",
+        "000025",
+        "000026",
+        "000027",
+        "000029",
+        "000030",
+        "000032",
+        "000033",
+        "000034",
+        "000036",
+        "000037",
+        "000038",
+        "000040",
+        "000041",
+        "000043",
+        "000044",
+        "000045",
+        "000047"
+      ],
+      "message": "seen by 35 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+    }
+  ],
+  "figures": [
+    "side_by_side_000000.png",
+    "side_by_side_000016.png",
+    "side_by_side_000032.png",
+    "side_by_side_000048.png",
+    "turntable.png"
+  ],
+  "seconds": 41.92
+}

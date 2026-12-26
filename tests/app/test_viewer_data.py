@@ -6,10 +6,11 @@ import socket
 import time
 
 import numpy as np
+import pytest
 import trimesh
 
 from app.commands import Command, CommandBus, listen_udp, send_udp
-from app.scene import discover, load_info, load_object, read_ply_vertices
+from app.scene import discover, find_object, group_flags, load_info, load_object, read_ply_vertices
 from reconstruction.surface.io import save_point_cloud
 
 
@@ -88,6 +89,46 @@ def test_workflow_jobs_load_with_their_own_raw_cloud(tmp_path):
     assert np.allclose(obj.raw.colors, 0.5)
 
 
+def test_find_object_by_name_folder_or_job(tmp_path):
+    names = {"job-new": "scan24", "job-mid": "figurine", "job-old": "scan24"}
+    for job, name in names.items():
+        folder = tmp_path / job / "surface"
+        folder.mkdir(parents=True)
+        (folder / "result.json").write_text(json.dumps({"object": name}), encoding="utf-8")
+    infos = [load_info(tmp_path / job / "surface") for job in names]
+    assert find_object(infos, "figurine") == 1
+    assert find_object(infos, "SCAN24") == 0  # newest of the two
+    assert find_object(infos, "surface") == 0
+    assert find_object(infos, "job-old") == 2
+    with pytest.raises(ValueError, match="unknown object 'nope'. Available: scan24, figurine$"):
+        find_object(infos, "nope")
+
+
+def test_unknown_object_is_a_command_line_error(tmp_path, capsys):
+    pytest.importorskip("polyscope")
+    from app.__main__ import main
+
+    (tmp_path / "ring").mkdir()
+    (tmp_path / "ring" / "result.json").write_text(json.dumps({"object": "ring"}), encoding="utf-8")
+    with pytest.raises(SystemExit) as stop:
+        main(["--results", str(tmp_path), "--object", "nope"])
+    assert stop.value.code == 2
+    assert "Available: ring" in capsys.readouterr().err
+
+
+def test_screenshots_share_one_folder_and_never_overwrite(tmp_path, monkeypatch):
+    viewer_module = pytest.importorskip("app.polyscope_viewer")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(viewer_module.time, "strftime", lambda _: "20260102_030405")
+    monkeypatch.setattr(viewer_module.ps, "screenshot", lambda path, **_: open(path, "x").close())
+    viewer = viewer_module.Viewer([tmp_path / "job-a" / "surface"])
+    paths = [viewer.screenshot().as_posix() for _ in range(3)]
+    stem = "results/screenshots/view_20260102_030405"
+    assert paths == [f"{stem}.png", f"{stem}_2.png", f"{stem}_3.png"]
+    assert viewer.toast[0] == f"Saved to {stem}_3.png"
+    assert viewer_module.Viewer([tmp_path], screenshot_dir=tmp_path / "own").screenshot().parent == tmp_path / "own"
+
+
 def test_photo_texture_is_attached_only_to_its_own_mesh(tmp_path):
     from PIL import Image
     from trimesh.visual import TextureVisuals
@@ -132,3 +173,11 @@ def test_udp_bridge_delivers_commands():
         events = bus.drain()
         time.sleep(0.01)
     assert events and events[0].command is Command.ZOOM_OUT and events[0].score == 0.77
+
+
+def test_flags_are_grouped_by_type_and_target():
+    kinds = [("hole", "R2"), ("missing", "R1"), ("hole", "R2"), ("missing", "R2"), ("hole", "R2")]
+    flags = [{"type": t, "target": r, "message": str(i)} for i, (t, r) in enumerate(kinds)]
+    assert group_flags(flags) == [[0, 2, 4], [1], [3]]
+    assert group_flags([]) == []
+    assert group_flags([{}, {}]) == [[0, 1]]

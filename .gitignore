@@ -6,6 +6,7 @@ __pycache__/
 # Virtual environments
 .venv/
 .venv-static/
+.venv-viewer/
 /data/gestures/
 /models/gestures/
 /results/gestures/
@@ -65,3 +66,4 @@ data/objects/keyboard/masks/
 /personal/
 /data/reconstruction/tmp*/
 /results/jobs/
+/results/screenshots/

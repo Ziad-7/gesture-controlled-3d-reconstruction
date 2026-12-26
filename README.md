@@ -67,7 +67,8 @@ gesture-controlled-3d-reconstruction/
 ├── Run Viewer.cmd     # Windows launcher: 3D viewer with hand control
 ├── Run Gestures.cmd   # Windows launcher: gesture demo without the 3D viewer
 ├── config.yaml        # Pipeline settings
-└── requirements.txt   # Python dependencies
+├── requirements.txt   # Python dependencies
+└── requirements-lock.txt   # exact tested versions, used by Run Viewer.cmd
 ```
 
 ## Surface reconstruction (R3)
@@ -84,18 +85,22 @@ The input format, method, metrics and results are described in [docs/r3-surface-
 
 ## Interactive viewer
 
-`app/` opens the R3 results in a 3D window. You can switch between objects, toggle layers (raw cloud, cleaned cloud, normals, mesh, support-distance heat map, flagged regions, photo texture), read the quality metrics and flags next to the model, and orbit it with the mouse, the keyboard or gesture commands.
+`app/` opens the R3 results in a 3D window. You can switch between objects, toggle layers (raw cloud, cleaned cloud, normals, mesh, flagged regions), draw the mesh with its photo texture, plain or as a support-distance heat map, read the quality metrics and flags next to the model, and orbit it with the mouse, the keyboard or gesture commands.
 
 ```bash
 python -m app                                   # results/reconstruction/synthetic
+python -m app --results results/models          # the seven finished models
 python -m app --results results/jobs            # results of reconstruct(), newest first
+python -m app --object ring                     # open this object first
 python -m app --gestures                        # control the view with your hand (webcam)
 python -m app --listen 5005                     # also accept gesture commands over UDP
 ```
 
-On Windows, double-click `Run Viewer.cmd` to open the newest results with hand control on.
+**Quick start on Windows:** install 64-bit Python 3.12, 3.13 or 3.14, then double-click `Run Viewer.cmd`. The first run installs the tested package versions (`requirements-lock.txt`) into `.venv-viewer`; later runs open straight away with hand control on. It shows the newest results. In a fresh clone it opens `results/models/`: the finished keyboard, figurine and five DTU models, with their quality reports.
 
-Keys: ←/→ rotate, ↑/↓ zoom, R reset, Space auto-rotate, G hand control, 1–7 layers, Tab next object, P screenshot.
+For a projector, `--scale 1.5` enlarges all text and panels together (0.8 to 2, default 1).
+
+Keys: ←/→ rotate, ↑/↓ zoom, R reset, Space auto-rotate, G hand control, 1–4 and 6 layers (raw, cleaned, normals, mesh, flags), 5 heat map, 7 photo texture, Tab next object, P screenshot (saved in `results/screenshots/`). The ? button in the toolbar lists them.
 
 **Hand control** uses the static pose recognizer in [`gestures/static.py`](docs/static-gestures.md). A camera card shows the mirrored preview with the hand skeleton, the pose match, hold progress, camera FPS, inference time, last response and palm width. The object moves while you hold a pose and stops when you release it; reset fires once per hold. The camera runs in its own process (`app/gesture_control.py`), because Polyscope's draw loop leaves no time for a camera thread. Use `--camera 1` for a second camera or `--camera clip.mp4` to replay a recording. Nothing is recorded.
 

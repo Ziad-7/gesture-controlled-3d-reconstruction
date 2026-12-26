@@ -1,0 +1,52 @@
+[
+  {
+    "type": "hole",
+    "target": "R2",
+    "centroid": [
+      0.26087221414771267,
+      0.11483961948415218,
+      3.0872541475819277
+    ],
+    "size": 12.205089117682041,
+    "size_unit": "perimeter",
+    "views_seeing": [
+      "1",
+      "10",
+      "11",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "message": "seen by 11 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+  },
+  {
+    "type": "missing",
+    "target": "R2",
+    "centroid": [
+      0.23499311834561692,
+      0.11240279645556393,
+      3.0750761690053943
+    ],
+    "size": 0.07546225529041704,
+    "size_unit": "area",
+    "views_seeing": [
+      "1",
+      "10",
+      "11",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "message": "seen by 11 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+  }
+]
