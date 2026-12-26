@@ -23,8 +23,9 @@ import polyscope.imgui as psim
 from .banner import BannerTimer
 from .camera import dolly, orbit
 from .commands import Command, CommandBus, CommandEvent
-from .gesture_control import POSES, SKELETON, GestureCamera, hand_message, is_stale, velocity
+from .gesture_control import POSES, SKELETON, GestureCamera, HandMessage, hand_message, is_stale, velocity
 from .gl_texture import Texture
+from .hand_icons import FINGER, ICONS
 from .pacing import frame_sleep
 from .scene import ObjectView, find_object, heat_colors, load_info, load_object, no_model_message, relief
 from .theme import THEME, Theme, hex_rgb, hex_rgba, scene_rgb, to_linear
@@ -77,6 +78,8 @@ SHORTCUTS = [
     ("Wheel", "Zoom"),
 ]
 BADGE_PAD = 7  # left and right of a badge's text
+PREVIEW_HEIGHT = 198  # at most, so that the camera card ends above the toolbar
+ICON_SIZE = 38  # drawing of a pose
 NO_LIMIT = 3.4e38  # FLT_MAX: no maximum text width
 
 _FONTS: dict[str, object] = {}
@@ -222,6 +225,24 @@ def _switch(dl, x: float, y: float, on: bool, *, hovered: bool = False, enabled:
     dl.AddRectFilled((x, y), (x + w, y + h), _u32(track, alpha), h / 2)
     cx = x + w - h / 2 if on else x + h / 2
     dl.AddCircleFilled((cx, y + h / 2), knob / 2, _u32(T.accent_on if on else T.text_dim, alpha))
+
+
+def _tone(tone: str) -> str:
+    """Colour of a hand control message."""
+    return {"good": T.good, "warn": T.warn}.get(tone, T.text_dim)
+
+
+def _pose_icon(dl, x: float, y: float, size: float, layers: list, color: str) -> None:
+    """Outline of a hand: each layer is stroked thick in ``color``, then thinner in the card's colour."""
+    outer = FINGER * size
+    for layer in layers:
+        for thick, fill in ((outer, _u32(color)), (outer - 3 * T.scale, _u32(T.panel))):
+            for path in layer:
+                pts = [(x + u * size, y + v * size) for u, v in path]
+                for a, b in pairwise(pts):
+                    dl.AddLine(a, b, fill, thick)
+                for p in pts:
+                    dl.AddCircleFilled(p, thick / 2, fill)
 
 
 # --------------------------------------------------------------------- viewer
@@ -793,30 +814,38 @@ class Viewer:
         psim.SetNextWindowPos((left, T.margin))
         psim.SetNextWindowSize((T.left_width, 0))
         psim.Begin("##hand", PANEL_FLAGS)
-        x, y = psim.GetCursorScreenPos()
         width = psim.GetContentRegionAvail()[0]
-        dl = psim.GetWindowDrawList()
         snap, error = self.hand.snapshot, self.hand.error
-        _draw_text(dl, (x, y), "Hand control", T.text, bold=True)
-        if snap is not None and not error:
-            source = "Live" if isinstance(self.hand.source, int) else "Recording"
-            sw, _ = _measure(source, size=T.size_caption)
-            _draw_text(dl, (x + width - sw, y + T.px(1)), source, T.good, size=T.size_caption)
-        psim.Dummy((width, T.size_body + T.px(4)))
+        _title("Hand control")
         if error:
             _wrapped(error, T.danger, width)
-            _wrapped("Press G twice to try again.", T.text_muted, width)
-        elif snap is None:
-            _wrapped("Starting the camera…", T.text_dim, width)
+            if psim.Button("Try again", (width, T.button_h)):
+                self.set_hand_control(True)
         else:
-            self._hand_preview(snap, width)
-            self._hand_state(snap, width)
-            self._hand_numbers(snap, width)
+            stale = snap is not None and is_stale(snap)
+            message = hand_message(snap, self.hand_command, stale)
+            if snap is not None:
+                self._camera_status(stale)
+                self._hand_preview(snap, width, stale)
+            self._hand_state(snap, message, width, stale)
+            if snap is not None:
+                self._hand_numbers(snap, width, stale)
             _divider()
-            self._pose_guide(snap, width)
+            self._pose_guide(None if snap is None or stale else snap.pose, message, width)
         psim.End()
 
-    def _hand_preview(self, snap, width: float) -> None:
+    def _camera_status(self, stale: bool) -> None:
+        live = isinstance(self.hand.source, int)
+        x, y = psim.GetCursorScreenPos()
+        y -= T.px(4)  # closer to the title
+        dl = psim.GetWindowDrawList()
+        color = T.warn if stale else T.good if live else T.accent
+        dl.AddCircleFilled((x + T.px(4), y + T.size_caption / 2 + T.px(1)), T.px(4), _u32(color))
+        text = "Camera on, not recorded" if live else "Replay"
+        _draw_text(dl, (x + T.px(16), y), text, T.text_dim, size=T.size_caption)
+        psim.Dummy((1, T.size_caption - T.px(4)))
+
+    def _hand_preview(self, snap, width: float, stale: bool) -> None:
         if self.preview is None:
             self.preview = Texture()
         if snap.number != self.preview_number:
@@ -824,87 +853,78 @@ class Viewer:
             self.preview_number = snap.number
         x, y = psim.GetCursorScreenPos()
         ph, pw = snap.preview.shape[:2]
-        h = width * ph / pw
+        h = min(width * ph / pw, T.px(PREVIEW_HEIGHT))
+        w = h * pw / ph
         dl = psim.GetWindowDrawList()
-        white = psim.GetColorU32((1.0, 1.0, 1.0, 1.0))
+        if w < width:
+            dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.viewport), T.radius_frame)
+        x0 = x + (width - w) / 2
+        tint = psim.GetColorU32((1.0, 1.0, 1.0, 0.4 if stale else 1.0))  # a frozen picture is dimmed
         ref = psim.ImTextureRef(self.preview.id)
-        dl.AddImageRounded(ref, (x, y), (x + width, y + h), (0.0, 0.0), (1.0, 1.0), white, T.radius_frame)
-        if snap.landmarks is not None:
-            pts = [(x + float(u) * width, y + float(v) * h) for u, v in snap.landmarks]
+        dl.AddImageRounded(ref, (x0, y), (x0 + w, y + h), (0.0, 0.0), (1.0, 1.0), tint, T.radius_frame)
+        if snap.landmarks is not None and not stale:
+            pts = [(x0 + float(u) * w, y + float(v) * h) for u, v in snap.landmarks]
             line = _u32(T.good if self.hand_command is not Command.NONE else T.accent)
+            dl.PushClipRect((x, y), (x + width, y + h), True)  # landmarks can lie outside the picture
             for chain in SKELETON:
                 for a, b in pairwise(chain):
                     dl.AddLine(pts[a], pts[b], line, T.px(2))
             for p in pts:
                 dl.AddCircleFilled(p, 2.5 * T.scale, _u32(T.text))
+            dl.PopClipRect()
         psim.Dummy((width, h))
 
-    def _hand_state(self, snap, width: float) -> None:
+    def _hand_state(self, snap, message: HandMessage, width: float, stale: bool) -> None:
         """What the hand is doing, and how far the hold has been confirmed."""
-        active = snap.command is not Command.NONE
-        released = not active and snap.progress >= 1  # reset fired; waiting for the hand to let go
-        if snap.turn_hand:
-            title, note, color = "Turn palm forward", "Zoom needs your palm facing the camera", T.warn
-        elif snap.landmarks is None:
-            title, note, color = "Raise one hand", "Palm to the camera, whole hand in view", T.text_dim
-        elif active:
-            title, note, color = snap.command.label.capitalize(), "Active", T.good
-        elif released:
-            title, note, color = "Reset done", "Lower your hand to use it again", T.good
-        elif snap.pose in POSES:
-            title, note, color = POSES[snap.pose][1], "Hold still…", T.warn
-        else:
-            title, note, color = "No command", "Pose not recognized", T.text_dim
+        color = _tone(message.tone)
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
         note_y = y + T.size_value + T.px(2)
         bar_y, bar_h = note_y + T.size_caption + T.px(6), T.px(4)
-        _draw_text(dl, (x, y), title, color, bold=True, size=T.size_value)
-        if snap.score > 0:
+        size = T.size_value if _measure(message.title, bold=True, size=T.size_value)[0] <= width else T.size_body
+        _draw_text(dl, (x, note_y - T.px(2) - size), message.title, color, bold=True, size=size)
+        if snap is not None and snap.pose in POSES and not stale:
             match = f"{100 * snap.score:.0f}% match"
             mw, _ = _measure(match, size=T.size_caption)
-            _draw_text(
-                dl,
-                (x + width - mw, y + T.size_value - T.size_caption - T.px(3)),
-                match,
-                T.text_muted,
-                size=T.size_caption,
-            )
-        _draw_text(dl, (x, note_y), note, T.text_muted, size=T.size_caption)
+            _draw_text(dl, (x + width - mw, note_y), match, T.text_muted, size=T.size_caption)
+        _draw_text(dl, (x, note_y), message.note, T.text_muted, size=T.size_caption)
         dl.AddRectFilled((x, bar_y), (x + width, bar_y + bar_h), _u32(T.border), T.px(2))
-        if snap.progress > 0:
-            done = width * min(1.0, snap.progress)
-            dl.AddRectFilled((x, bar_y), (x + done, bar_y + bar_h), _u32(color), T.px(2))
+        if message.progress > 0:
+            dl.AddRectFilled((x, bar_y), (x + width * message.progress, bar_y + bar_h), _u32(color), T.px(2))
         psim.Dummy((width, bar_y + bar_h + T.px(4) - y))
 
-    def _hand_numbers(self, snap, width: float) -> None:
+    def _hand_numbers(self, snap, width: float, stale: bool) -> None:
         cells = [
-            ("Camera", f"{snap.fps:.0f} fps"),
-            ("Inference", f"{snap.inference_ms:.0f} ms"),
             ("Last response", "—" if snap.response_ms is None else f"{snap.response_ms:.0f} ms"),
-            ("Palm width", "—" if snap.palm_px is None else f"{snap.palm_px:.0f} px"),
+            ("Camera", "—" if stale else f"{snap.fps:.0f} fps"),
+            ("Inference", f"{snap.inference_ms:.0f} ms"),
+            ("Palm", "—" if snap.palm_px is None or stale else f"{snap.palm_px:.0f} px"),
         ]
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
-        cell_h = T.size_caption + T.size_body
-        pitch = cell_h + T.px(6)
+        pitch = T.size_caption + T.px(4)
+        split = width - T.px(104)
         for i, (label, value) in enumerate(cells):
-            cx, cy = x + (i % 2) * width / 2, y + (i // 2) * pitch
+            cx, right = (x + split, x + width) if i % 2 else (x, x + split - T.px(12))
+            cy = y + (i // 2) * pitch
             _draw_text(dl, (cx, cy), label, T.text_muted, size=T.size_caption)
-            _draw_text(dl, (cx, cy + T.size_caption), value, T.text, bold=True)
-        psim.Dummy((width, pitch + cell_h))
+            vw, _ = _measure(value, bold=True, size=T.size_caption)
+            _draw_text(dl, (right - vw, cy), value, T.text, bold=True, size=T.size_caption)
+        psim.Dummy((width, pitch + T.size_caption))
 
-    def _pose_guide(self, snap, width: float) -> None:
+    def _pose_guide(self, pose: str | None, message: HandMessage, width: float) -> None:
+        """The five poses and what they do. The pose being shown takes the colour of the message."""
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
-        row = T.size_caption + T.px(5)
-        for i, (pose, (name, action)) in enumerate(POSES.items()):
-            on = snap.pose == pose
-            ty = y + i * row
-            _draw_text(dl, (x, ty), name, T.text if on else T.text_dim, bold=on, size=T.size_caption)
-            aw, _ = _measure(action, bold=on, size=T.size_caption)
-            color = T.good if on else T.text_muted
-            _draw_text(dl, (x + width - aw, ty), action, color, bold=on, size=T.size_caption)
+        icon, row = T.px(ICON_SIZE), T.px(ICON_SIZE + 4)
+        for i, (key, (name, action)) in enumerate(POSES.items()):
+            on = key == pose
+            color = _tone(message.tone) if on else T.text
+            top = y + i * row
+            _pose_icon(dl, x, top, icon, ICONS[key], color if on else T.text_dim)
+            tx, ty = x + icon + T.px(12), top + icon / 2 - T.size_caption
+            _draw_text(dl, (tx, ty), action, color, bold=True, size=T.size_caption)
+            _draw_text(dl, (tx, ty + T.size_caption), name, T.text if on else T.text_muted, size=T.size_caption)
         psim.Dummy((width, len(POSES) * row - T.px(4)))
 
     # ---------------------------------------------------------------- right cards
