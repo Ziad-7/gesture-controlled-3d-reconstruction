@@ -7,7 +7,7 @@ import numpy as np
 from .evaluation import landmark_checks, reference_errors, stats
 from .export import export
 from .inputs import load_views
-from .mapping import observations, reconstruct
+from .mapping import grow, observations, reconstruct
 from .pipeline import build_graph
 from .refinement import refine
 
@@ -19,7 +19,14 @@ def run(
     handoff=None,
     landmarks=None,
     results=Path("results"),
+    accurate=True,
 ):
+    """Fit cameras and points for one object. Return the report.
+
+    ``accurate`` solves the bundle adjustment directly, retries missing photos and
+    matches afterwards, and fits focal length and radial distortion of photos that
+    only have an EXIF focal length. Measured intrinsics never change.
+    """
     if not name or name in {".", ".."} or Path(name).name != name:
         raise ValueError("Expected one object name")
     cv2.setRNGSeed(353)
@@ -31,7 +38,21 @@ def run(
     poses, points, tracks = reconstruct(views, edges, seeds, robust)
     visible = observations(points, tracks, views, poses)
     if visible:
-        poses, points = refine(poses, points, tracks, views, visible)
+        poses, points, _ = refine(
+            poses, points, tracks, views, visible, direct=accurate
+        )
+        visible = observations(points, tracks, views, poses)
+    lenses = sorted({v.lens for v in views.values() if v.lens})
+    fitted = []
+    for attempt in range(3 if accurate else 0):
+        if attempt:
+            # Better cameras let more photos and matches fit. Existing poses stay.
+            poses, points = grow(poses, tracks, views, robust)
+            visible = observations(points, tracks, views, poses)
+        if not visible:
+            break
+        poses, points, update = refine(poses, points, tracks, views, visible, lenses)
+        fitted = update or fitted
         visible = observations(points, tracks, views, poses)
     report = dict(
         object=name,
@@ -41,6 +62,7 @@ def run(
         registered=list(poses),
         failed_views=[v.image.name for i, v in views.items() if i not in poses],
         calibration={i: v.source for i, v in views.items()},
+        fitted_lenses=fitted,
         points=len(visible),
         pairs=len(pairs),
         inliers=sum(p["inliers"] for p in pairs),

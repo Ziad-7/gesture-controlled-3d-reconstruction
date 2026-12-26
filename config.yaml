@@ -16,4 +16,5 @@ max_display_matches: 50
 
 # DTU dataset
 use_masks: true
+# All 49 photos fill a few more gaps but take about 50% longer.
 max_views: 36
