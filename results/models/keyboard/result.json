@@ -1,0 +1,182 @@
+{
+  "object": "keyboard",
+  "status": "success",
+  "stage": "done",
+  "error": null,
+  "raw_points": 22174,
+  "views_total": 11,
+  "views_registered": 11,
+  "coordinate_system": {
+    "convention": "opencv",
+    "units": "initial baseline = 1",
+    "origin_image_id": 3,
+    "axes": "x right, y down, z forward in first seed camera",
+    "transform": "X_camera = R @ X_world + t"
+  },
+  "cleaning": {
+    "spacing": 0.008581437748740168,
+    "points_out": 21561,
+    "steps": [
+      {
+        "step": "duplicates",
+        "before": 22174,
+        "removed": 0
+      },
+      {
+        "step": "statistical_outliers",
+        "before": 22174,
+        "removed": 544
+      },
+      {
+        "step": "small_clusters",
+        "before": 21630,
+        "removed": 69
+      }
+    ]
+  },
+  "clean_points": 21561,
+  "normals": {
+    "normal_k": 16,
+    "roughness_ratio": 0.3824536025856075,
+    "orientation": "camera_visibility_patches",
+    "patches": 15,
+    "unseen_patches": 1,
+    "reoriented": 0.002504522053708084
+  },
+  "surface_choice": {
+    "requested": "tsdf",
+    "depth_coverage": 0.19564030735237276,
+    "reason": "depth covers 20% of the object (< 50%)",
+    "method": "poisson"
+  },
+  "meshing": {
+    "voxel_size": 0.014911477028154861,
+    "iso_value": -321.1209716796875,
+    "resolution": 256,
+    "method": "poisson",
+    "removed_components": 0,
+    "trimmed_faces": 195697,
+    "removed_fragments": 0,
+    "filled_holes": 3,
+    "flipped_orientation": false
+  },
+  "outputs": [
+    "cleaned_point_cloud.ply",
+    "mesh.ply",
+    "mesh.obj",
+    "mesh.glb",
+    "mesh_textured.glb"
+  ],
+  "texture": {
+    "photos_used": 11,
+    "patches": 1874,
+    "textured_area_fraction": 0.9995195198257305,
+    "atlas": [
+      4096,
+      3609
+    ],
+    "photo_scale": 1.0
+  },
+  "grade": "good",
+  "quality": {
+    "vertices": 24448,
+    "triangles": 47975,
+    "watertight": false,
+    "winding_consistent": true,
+    "euler_number": 1,
+    "components": 1,
+    "holes": 1,
+    "boundary_edges": 919,
+    "non_manifold_edges": 0,
+    "degenerate_triangles": 0,
+    "spike_edges": 0,
+    "surface_area": 3.48668948000038,
+    "volume": null,
+    "bbox_extent": [
+      2.042858658202701,
+      1.85385031178151,
+      2.613066275474405
+    ],
+    "spacing": 0.008581437748740168,
+    "tau": 0.017162875497480336,
+    "accuracy": {
+      "mean": 1.3146708536214553,
+      "median": 0.9304009313812954,
+      "p95": 4.011897153341663
+    },
+    "completeness": {
+      "mean": 0.7694722574863917,
+      "median": 0.653894808082955,
+      "p95": 1.6679747993955487
+    },
+    "precision": 0.83901,
+    "recall": 0.9780158619730068,
+    "fscore": 0.9031958273427838,
+    "unsupported_area_fraction": 0.022721696699115355,
+    "roughness_ratio": 0.3824536025856075,
+    "silhouette_iou": 0.9087166387744103
+  },
+  "artifacts": [
+    "not watertight: 1 hole(s), 919 boundary edges"
+  ],
+  "flags": [
+    {
+      "type": "hole",
+      "target": "R2",
+      "centroid": [
+        0.26087221414771267,
+        0.11483961948415218,
+        3.0872541475819277
+      ],
+      "size": 12.205089117682041,
+      "size_unit": "perimeter",
+      "views_seeing": [
+        "1",
+        "10",
+        "11",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "message": "seen by 11 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+    },
+    {
+      "type": "missing",
+      "target": "R2",
+      "centroid": [
+        0.23499311834561692,
+        0.11240279645556393,
+        3.0750761690053943
+      ],
+      "size": 0.07546225529041704,
+      "size_unit": "area",
+      "views_seeing": [
+        "1",
+        "10",
+        "11",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "message": "seen by 11 views but no points despite coverage; check matches (texture-less or reflective surface?)"
+    }
+  ],
+  "figures": [
+    "side_by_side_1.png",
+    "side_by_side_2.png",
+    "side_by_side_6.png",
+    "side_by_side_9.png",
+    "turntable.png"
+  ],
+  "seconds": 16.28
+}

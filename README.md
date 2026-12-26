@@ -88,13 +88,14 @@ The input format, method, metrics and results are described in [docs/r3-surface-
 
 ```bash
 python -m app                                   # results/reconstruction/synthetic
+python -m app --results results/models          # the seven finished models
 python -m app --results results/jobs            # results of reconstruct(), newest first
 python -m app --object ring                     # open this object first
 python -m app --gestures                        # control the view with your hand (webcam)
 python -m app --listen 5005                     # also accept gesture commands over UDP
 ```
 
-On Windows, double-click `Run Viewer.cmd` to open the newest results with hand control on.
+On Windows, double-click `Run Viewer.cmd` to open the newest results with hand control on. In a fresh clone it opens `results/models/`: the finished keyboard, figurine and five DTU models, with their quality reports.
 
 For a projector, `--scale 1.5` enlarges all text and panels together (0.8 to 2, default 1).
 

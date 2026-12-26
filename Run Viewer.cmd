@@ -9,6 +9,7 @@ if not exist "%PY%" (
     exit /b 1
 )
 set "RESULTS=results\reconstruction\synthetic"
+if exist "results\models" set "RESULTS=results\models"
 if exist "results\jobs" set "RESULTS=results\jobs"
 if exist "results\jobs\accurate" set "RESULTS=results\jobs\accurate"
 "%PY%" -m app --gestures --results "%RESULTS%" %*
