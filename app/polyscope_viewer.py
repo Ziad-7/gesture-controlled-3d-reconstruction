@@ -41,7 +41,7 @@ VIEWS = {  # azimuth, elevation in degrees (z up, front = -y)
     "Top": (-90.0, 89.0),
     "Iso": (-55.0, 28.0),
 }
-WIDE_WINDOW = 1560  # narrower than this, the camera card takes the place of the right-hand cards
+WIDE_WINDOW = 1560  # at scale 1. Narrower than this, the camera card takes the place of the right-hand cards
 CACHED_OBJECTS = 2  # a textured object takes up to about 200 MB
 ROTATE_STEP_DEG = 20.0
 ZOOM_STEP = 0.82
@@ -56,12 +56,22 @@ PANEL_FLAGS = (
     | psim.ImGuiWindowFlags_AlwaysAutoResize
 )
 
+BADGE_PAD = 7  # left and right of a badge's text
+NO_LIMIT = 3.4e38  # FLT_MAX: no maximum text width
+
 _FONTS: dict[str, object] = {}
 T = THEME
 
 
+def set_scale(scale: float) -> None:
+    """Scale all text and layout sizes. Call before ``Viewer.init``."""
+    global T
+    T = THEME.scaled(scale)
+
+
 # --------------------------------------------------------------------- styling
-def _prepare_fonts(atlas, theme: Theme = THEME):
+def _prepare_fonts(atlas, theme: Theme | None = None):
+    theme = theme or T
     regular = theme.font_path(theme.font_regular)
     semibold = theme.font_path(theme.font_semibold) or regular
     if regular:
@@ -72,7 +82,8 @@ def _prepare_fonts(atlas, theme: Theme = THEME):
     return _FONTS["regular"], _FONTS["regular"]
 
 
-def _configure_style(theme: Theme = THEME):
+def _configure_style(theme: Theme | None = None):
+    theme = theme or T
     style = psim.GetStyle()
     style.WindowRounding = theme.radius
     style.PopupRounding = theme.radius
@@ -80,12 +91,12 @@ def _configure_style(theme: Theme = THEME):
     style.FrameRounding = theme.radius_frame
     style.GrabRounding = theme.radius_frame
     style.ScrollbarRounding = theme.radius_frame
-    style.WindowBorderSize = 1.0
+    style.WindowBorderSize = theme.px(1)
     style.FrameBorderSize = 0.0
     style.WindowPadding = (theme.pad, theme.pad)
-    style.FramePadding = (12.0, 7.0)
+    style.FramePadding = (theme.px(12), theme.px(7))
     style.ItemSpacing = (theme.gap, theme.gap)
-    style.ItemInnerSpacing = (8.0, 4.0)
+    style.ItemInnerSpacing = (theme.px(8), theme.px(4))
     style.FontSizeBase = theme.size_body
     colors = {
         psim.ImGuiCol_WindowBg: theme.panel,
@@ -120,38 +131,35 @@ def _font(bold: bool):
     return _FONTS["semibold" if bold else "regular"]
 
 
-def _measure(s: str, *, bold: bool = False, size: float | None = None) -> tuple[float, float]:
-    psim.PushFont(_font(bold), size or T.size_body)
-    w, h = psim.CalcTextSize(s)
-    psim.PopFont()
-    return w, h
+def _measure(s: str, *, bold: bool = False, size: float | None = None, wrap: float = 0.0) -> tuple[float, float]:
+    """Size of ``s`` as ``_draw_text`` draws it. (PushFont + CalcTextSize ignores the size here.)"""
+    w, h = _font(bold).CalcTextSizeA(size or T.size_body, NO_LIMIT, wrap, s)
+    return float(math.ceil(w)), h
 
 
-def _draw_text(dl, pos, s: str, color: str, *, bold: bool = False, size: float | None = None) -> None:
-    dl.AddText(_font(bold), size or T.size_body, pos, _u32(color), s)
+def _draw_text(
+    dl, pos, s: str, color: str, *, bold: bool = False, size: float | None = None, wrap: float = 0.0
+) -> None:
+    dl.AddText(_font(bold), size or T.size_body, pos, _u32(color), s, wrap)
 
 
 def _wrapped(s: str, color: str, width: float, *, size: float | None = None) -> None:
-    psim.PushFont(_font(False), size or T.size_caption)
-    psim.PushStyleColor(psim.ImGuiCol_Text, hex_rgba(color))
-    psim.PushTextWrapPos(psim.GetCursorPosX() + width)
-    psim.TextUnformatted(s)
-    psim.PopTextWrapPos()
-    psim.PopStyleColor(1)
-    psim.PopFont()
+    size = size or T.size_caption
+    pos = psim.GetCursorScreenPos()
+    _draw_text(psim.GetWindowDrawList(), pos, s, color, size=size, wrap=width)
+    psim.Dummy(_measure(s, size=size, wrap=width))
 
 
 def _title(s: str) -> None:
-    psim.PushFont(_font(True), T.size_body)
-    psim.TextUnformatted(s)
-    psim.PopFont()
+    _draw_text(psim.GetWindowDrawList(), psim.GetCursorScreenPos(), s, T.text, bold=True)
+    psim.Dummy(_measure(s, bold=True))
 
 
 def _divider() -> None:
     x, y = psim.GetCursorScreenPos()
     width = psim.GetContentRegionAvail()[0]
-    psim.GetWindowDrawList().AddLine((x, y + 4), (x + width, y + 4), _u32(T.border))
-    psim.Dummy((width, 8))
+    psim.GetWindowDrawList().AddLine((x, y + T.px(4)), (x + width, y + T.px(4)), _u32(T.border), T.px(1))
+    psim.Dummy((width, T.px(8)))
 
 
 def _status(grade: str | None, ok: bool) -> tuple[str, str]:
@@ -175,14 +183,15 @@ def _fmt(value, digits: int = 3) -> str:
 
 def _badge(dl, x: float, y: float, label: str, fg: str, bg: str, *, solid: bool = True) -> tuple[float, float]:
     tw, th = _measure(label, bold=True, size=T.size_caption)
-    w, h = tw + 14, th + 6
+    w, h = tw + 2 * T.px(BADGE_PAD), th + T.px(4)
+    text_pos = (x + T.px(BADGE_PAD), y + T.px(2))
     if solid:
         dl.AddRectFilled((x, y), (x + w, y + h), _u32(fg), T.radius_badge)
-        _draw_text(dl, (x + 7, y + 3), label, bg, bold=True, size=T.size_caption)
+        _draw_text(dl, text_pos, label, bg, bold=True, size=T.size_caption)
     else:
         dl.AddRectFilled((x, y), (x + w, y + h), _u32(bg), T.radius_badge)
-        dl.AddRect((x, y), (x + w, y + h), _u32(fg, 0.55), T.radius_badge, 0, 1.0)
-        _draw_text(dl, (x + 7, y + 3), label, fg, bold=True, size=T.size_caption)
+        dl.AddRect((x, y), (x + w, y + h), _u32(fg, 0.55), T.radius_badge, 0, T.px(1))
+        _draw_text(dl, text_pos, label, fg, bold=True, size=T.size_caption)
     return w, h
 
 
@@ -530,7 +539,7 @@ class Viewer:
         self._animate(dt)
         w, h = psim.GetIO().DisplaySize
         self._left_card()
-        wide = w >= WIDE_WINDOW
+        wide = w >= T.px(WIDE_WINDOW)
         if self.hand is not None:
             self._hand_card(T.margin + T.left_width + T.card_gap if wide else w - T.margin - T.left_width)
         if self.hand is None or wide:
@@ -545,17 +554,17 @@ class Viewer:
         psim.SetNextWindowSize((T.left_width, 0))
         psim.Begin("##left", PANEL_FLAGS)
         _title("Objects")
-        psim.Dummy((0, 2))
-        psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, 2.0))
+        psim.Dummy((0, T.px(2)))
+        psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, T.px(2)))
         for i in range(len(self.folders)):
             obj = self.infos[i]
             if self._object_row(i, obj) and i != self.index:
                 self.select(i)
         psim.PopStyleVar(1)
-        psim.Dummy((0, 2))
+        psim.Dummy((0, T.px(2)))
         _divider()
         _title("Layers")
-        psim.Dummy((0, 2))
+        psim.Dummy((0, T.px(2)))
         psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, 0.0))
         for key, label in LAYERS:
             self._layer_row(key, label)
@@ -576,21 +585,21 @@ class Viewer:
         dl = psim.GetWindowDrawList()
         if selected:
             dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.accent_dim), T.radius_frame)
-            dl.AddRect((x, y), (x + width, y + h), _u32(T.accent), T.radius_frame, 0, 1.0)
+            dl.AddRect((x, y), (x + width, y + h), _u32(T.accent), T.radius_frame, 0, T.px(1))
         elif hovered:
             dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface_hover), T.radius_frame)
         color, _ = _status(obj.grade, obj.ok)
-        cx, cy = x + 16, y + h / 2
+        cx, cy = x + T.px(16), y + h / 2
         if obj.ok:
-            dl.AddCircleFilled((cx, cy), 4.0, _u32(color))
+            dl.AddCircleFilled((cx, cy), T.px(4), _u32(color))
         else:
-            dl.AddCircle((cx, cy), 4.0, _u32(color), 0, 1.6)
+            dl.AddCircle((cx, cy), T.px(4), _u32(color), 0, 1.6 * T.scale)
         _, th = _measure(obj.name)
-        _draw_text(dl, (x + 30, y + (h - th) / 2), obj.name, T.text if selected else T.text_dim, bold=selected)
+        _draw_text(dl, (x + T.px(30), y + (h - th) / 2), obj.name, T.text if selected else T.text_dim, bold=selected)
         tag = obj.grade if obj.ok else "failed"
         if (hovered or selected) and tag:
             tw, ch = _measure(tag, size=T.size_caption)
-            _draw_text(dl, (x + width - tw - 12, y + (h - ch) / 2), tag, T.text_muted, size=T.size_caption)
+            _draw_text(dl, (x + width - tw - T.px(12), y + (h - ch) / 2), tag, T.text_muted, size=T.size_caption)
         return clicked
 
     def _layer_row(self, key: str, label: str) -> None:
@@ -605,7 +614,7 @@ class Viewer:
         on = self.layers[key] and enabled
         dl = psim.GetWindowDrawList()
         if hovered:
-            dl.AddRectFilled((x - 6, y), (x + width + 6, y + h), _u32(T.surface_hover, 0.7), T.radius_frame)
+            dl.AddRectFilled((x - T.px(6), y), (x + width + T.px(6), y + h), _u32(T.surface_hover, 0.7), T.radius_frame)
         _, th = _measure(label)
         color = T.text if on else (T.text_dim if enabled else T.text_muted)
         _draw_text(dl, (x, y + (h - th) / 2), label, color, bold=on)
@@ -617,16 +626,17 @@ class Viewer:
         x, y = psim.GetCursorScreenPos()
         width = psim.GetContentRegionAvail()[0]
         dl = psim.GetWindowDrawList()
-        y += 4
+        y += T.px(4)
+        ty = y + T.px(10)
         seg = width / (len(VIRIDIS) - 1)
         for i in range(len(VIRIDIS) - 1):
             a, b = _u32(VIRIDIS[i]), _u32(VIRIDIS[i + 1])
-            dl.AddRectFilledMultiColor((x + i * seg, y), (x + (i + 1) * seg, y + 6), a, b, b, a)
-        _draw_text(dl, (x, y + 10), "on the points", T.text_muted, size=T.size_caption)
+            dl.AddRectFilledMultiColor((x + i * seg, y), (x + (i + 1) * seg, y + T.px(6)), a, b, b, a)
+        _draw_text(dl, (x, ty), "on the points", T.text_muted, size=T.size_caption)
         label = f"{SUPPORT_RANGE:g}+ spacings away"
-        tw, _ = _measure(label, size=T.size_caption)
-        _draw_text(dl, (x + width - tw, y + 10), label, T.text_muted, size=T.size_caption)
-        psim.Dummy((width, 34))
+        tw, th = _measure(label, size=T.size_caption)
+        _draw_text(dl, (x + width - tw, ty), label, T.text_muted, size=T.size_caption)
+        psim.Dummy((width, T.px(14) + th))
 
     # ---------------------------------------------------------------- camera card
     def _hand_card(self, left: float) -> None:
@@ -641,8 +651,8 @@ class Viewer:
         if snap is not None and not error:
             source = "Live" if isinstance(self.hand.source, int) else "Recording"
             sw, _ = _measure(source, size=T.size_caption)
-            _draw_text(dl, (x + width - sw, y + 2), source, T.good, size=T.size_caption)
-        psim.Dummy((width, 22))
+            _draw_text(dl, (x + width - sw, y + T.px(1)), source, T.good, size=T.size_caption)
+        psim.Dummy((width, T.size_body + T.px(4)))
         if error:
             _wrapped(error, T.danger, width)
             _wrapped("Press G twice to try again.", T.text_muted, width)
@@ -674,9 +684,9 @@ class Viewer:
             line = _u32(T.good if self.hand_command is not Command.NONE else T.accent)
             for chain in SKELETON:
                 for a, b in pairwise(chain):
-                    dl.AddLine(pts[a], pts[b], line, 2.0)
+                    dl.AddLine(pts[a], pts[b], line, T.px(2))
             for p in pts:
-                dl.AddCircleFilled(p, 2.5, _u32(T.text))
+                dl.AddCircleFilled(p, 2.5 * T.scale, _u32(T.text))
         psim.Dummy((width, h))
 
     def _hand_state(self, snap, width: float) -> None:
@@ -697,16 +707,25 @@ class Viewer:
             title, note, color = "No command", "Pose not recognized", T.text_dim
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
+        note_y = y + T.size_value + T.px(2)
+        bar_y, bar_h = note_y + T.size_caption + T.px(6), T.px(4)
         _draw_text(dl, (x, y), title, color, bold=True, size=T.size_value)
         if snap.score > 0:
             match = f"{100 * snap.score:.0f}% match"
             mw, _ = _measure(match, size=T.size_caption)
-            _draw_text(dl, (x + width - mw, y + 5), match, T.text_muted, size=T.size_caption)
-        _draw_text(dl, (x, y + 24), note, T.text_muted, size=T.size_caption)
-        dl.AddRectFilled((x, y + 46), (x + width, y + 50), _u32(T.border), 2)
+            _draw_text(
+                dl,
+                (x + width - mw, y + T.size_value - T.size_caption - T.px(3)),
+                match,
+                T.text_muted,
+                size=T.size_caption,
+            )
+        _draw_text(dl, (x, note_y), note, T.text_muted, size=T.size_caption)
+        dl.AddRectFilled((x, bar_y), (x + width, bar_y + bar_h), _u32(T.border), T.px(2))
         if snap.progress > 0:
-            dl.AddRectFilled((x, y + 46), (x + width * min(1.0, snap.progress), y + 50), _u32(color), 2)
-        psim.Dummy((width, 54))
+            done = width * min(1.0, snap.progress)
+            dl.AddRectFilled((x, bar_y), (x + done, bar_y + bar_h), _u32(color), T.px(2))
+        psim.Dummy((width, bar_y + bar_h + T.px(4) - y))
 
     def _hand_numbers(self, snap, width: float) -> None:
         cells = [
@@ -717,23 +736,26 @@ class Viewer:
         ]
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
+        cell_h = T.size_caption + T.size_body
+        pitch = cell_h + T.px(6)
         for i, (label, value) in enumerate(cells):
-            cx, cy = x + (i % 2) * width / 2, y + (i // 2) * 40
+            cx, cy = x + (i % 2) * width / 2, y + (i // 2) * pitch
             _draw_text(dl, (cx, cy), label, T.text_muted, size=T.size_caption)
-            _draw_text(dl, (cx, cy + 16), value, T.text, bold=True)
-        psim.Dummy((width, 76))
+            _draw_text(dl, (cx, cy + T.size_caption), value, T.text, bold=True)
+        psim.Dummy((width, pitch + cell_h))
 
     def _pose_guide(self, snap, width: float) -> None:
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
+        row = T.size_caption + T.px(5)
         for i, (pose, (name, action)) in enumerate(POSES.items()):
             on = snap.pose == pose
-            ty = y + i * 21
+            ty = y + i * row
             _draw_text(dl, (x, ty), name, T.text if on else T.text_dim, bold=on, size=T.size_caption)
             aw, _ = _measure(action, bold=on, size=T.size_caption)
             color = T.good if on else T.text_muted
             _draw_text(dl, (x + width - aw, ty), action, color, bold=on, size=T.size_caption)
-        psim.Dummy((width, len(POSES) * 21 - 4))
+        psim.Dummy((width, len(POSES) * row - T.px(4)))
 
     # ---------------------------------------------------------------- right cards
     def _metric(self, label: str, value: str, color: str | None = None) -> None:
@@ -745,7 +767,7 @@ class Viewer:
         _draw_text(dl, (x, ty), label, T.text_dim)
         vw, _ = _measure(value, bold=True)
         _draw_text(dl, (x + width - vw, ty), value, color or T.text, bold=True)
-        psim.Dummy((width, T.row_metric - T.gap))
+        psim.Dummy((width, max(0.0, T.row_metric - T.gap)))
 
     def _quality_card(self, screen_w: float) -> float:
         obj = self.obj
@@ -762,14 +784,14 @@ class Viewer:
         fg, on = _status(obj.grade, obj.ok)
         badge = (obj.grade or "—").capitalize() if obj.ok else "Failed"
         bw, _ = _measure(badge, bold=True, size=T.size_caption)
-        _badge(dl, x + width - bw - 14, y - 2, badge, fg, on)
-        psim.Dummy((width, 22))
+        _badge(dl, x + width - bw - 2 * T.px(BADGE_PAD), y - T.px(1), badge, fg, on)
+        psim.Dummy((width, T.size_body + T.px(4)))
 
         if not obj.ok:
             _wrapped(f"Stopped at the {obj.stage} stage", T.danger, width, size=T.size_body)
-            psim.Dummy((0, 2))
+            psim.Dummy((0, T.px(2)))
             _wrapped(obj.explanation or obj.error or "No explanation recorded.", T.text_dim, width)
-            psim.Dummy((0, 4))
+            psim.Dummy((0, T.px(4)))
             self._metric("Raw points", _fmt(obj.result.get("raw_points")))
             reg = f"{obj.result.get('views_registered', '—')} / {obj.result.get('views_total', '—')}"
             self._metric("Views registered", reg)
@@ -797,7 +819,7 @@ class Viewer:
                 self._metric("Silhouette IoU", _fmt(iou))
             artifacts = obj.result.get("artifacts") or []
             if artifacts:
-                psim.Dummy((0, 2))
+                psim.Dummy((0, T.px(2)))
                 _divider()
                 for a in artifacts:
                     _wrapped(f"• {a}", T.warn, width)
@@ -807,18 +829,26 @@ class Viewer:
 
     def _fscore_box(self, fscore: float | None, width: float) -> None:
         x, y = psim.GetCursorScreenPos()
-        h = 52.0
+        pad, bar_h = T.px(12), T.px(4)
+        h = T.size_value + T.px(26)
         dl = psim.GetWindowDrawList()
         dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface), T.radius_frame)
-        _draw_text(dl, (x + 12, y + 10), "F-score", T.text_muted, size=T.size_caption)
+        _draw_text(
+            dl,
+            (x + pad, y + T.px(6) + (T.size_value - T.size_caption) / 2),
+            "F-score",
+            T.text_muted,
+            size=T.size_caption,
+        )
         value = _fmt(fscore)
         vw, _ = _measure(value, bold=True, size=T.size_value)
-        _draw_text(dl, (x + width - vw - 12, y + 6), value, T.text, bold=True, size=T.size_value)
-        bx0, bx1, by = x + 12, x + width - 12, y + h - 12
-        dl.AddRectFilled((bx0, by), (bx1, by + 4), _u32(T.border), 2)
+        _draw_text(dl, (x + width - vw - pad, y + T.px(6)), value, T.text, bold=True, size=T.size_value)
+        bx0, bx1, by = x + pad, x + width - pad, y + h - T.px(14)
+        dl.AddRectFilled((bx0, by), (bx1, by + bar_h), _u32(T.border), T.px(2))
         if fscore is not None:
-            dl.AddRectFilled((bx0, by), (bx0 + (bx1 - bx0) * max(0.0, min(1.0, fscore)), by + 4), _u32(T.accent), 2)
-        psim.Dummy((width, h + 2))
+            end = bx0 + (bx1 - bx0) * max(0.0, min(1.0, fscore))
+            dl.AddRectFilled((bx0, by), (end, by + bar_h), _u32(T.accent), T.px(2))
+        psim.Dummy((width, h))
 
     def _flags_card(self, screen_w: float, top: float) -> None:
         obj = self.obj
@@ -833,8 +863,8 @@ class Viewer:
         _draw_text(dl, (x, y), "Flags", T.text, bold=True)
         count = str(len(obj.flags))
         cw, _ = _measure(count, size=T.size_caption)
-        _draw_text(dl, (x + width - cw, y + 2), count, T.text_muted, size=T.size_caption)
-        psim.Dummy((width, 20))
+        _draw_text(dl, (x + width - cw, y + T.px(1)), count, T.text_muted, size=T.size_caption)
+        psim.Dummy((width, T.size_body + T.px(2)))
         if not obj.flags:
             _wrapped("Nothing flagged for R1 or R2.", T.text_muted, width)
         for i, flag in enumerate(obj.flags):
@@ -847,23 +877,24 @@ class Viewer:
         kind = str(flag.get("type", "flag")).replace("_", " ").capitalize()
         message = str(flag.get("message", ""))
         # height: one title line + wrapped message
-        psim.PushFont(_font(False), T.size_caption)
-        _, mh = psim.CalcTextSize(message, False, width - 24)
-        psim.PopFont()
-        h = 10 + 22 + mh + 10
+        pad = T.px(10)
+        wrap = width - 2 * pad
+        _, mh = _measure(message, size=T.size_caption, wrap=wrap)
+        message_y = y + pad + T.size_body + T.px(6)
+        h = message_y - y + mh + pad
         clicked = psim.InvisibleButton(f"##flag{i}", (width, h))
         hovered = psim.IsItemHovered()
         dl = psim.GetWindowDrawList()
         dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface_hover if hovered else T.surface), T.radius_frame)
         color = self._flag_color(flag)
-        bw, _ = _badge(dl, x + 10, y + 9, target, color, T.panel, solid=False)
-        _draw_text(dl, (x + 10 + bw + 8, y + 10), kind, T.text, bold=True)
+        bw, _ = _badge(dl, x + pad, y + pad - T.px(1), target, color, T.panel, solid=False)
+        _draw_text(dl, (x + pad + bw + T.px(8), y + pad), kind, T.text, bold=True)
         if hovered:
             hint = "Look at it"
             hw, _ = _measure(hint, size=T.size_caption)
-            _draw_text(dl, (x + width - hw - 10, y + 12), hint, T.accent, size=T.size_caption)
+            _draw_text(dl, (x + width - hw - pad, y + pad + T.px(1)), hint, T.accent, size=T.size_caption)
             psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
-        dl.AddText(_font(False), T.size_caption, (x + 12, y + 34), _u32(T.text_dim), message, width - 24)
+        _draw_text(dl, (x + pad, message_y), message, T.text_dim, size=T.size_caption, wrap=wrap)
         if clicked:
             self._look_at_flag(flag)
 
@@ -880,8 +911,8 @@ class Viewer:
     # ---------------------------------------------------------------- toolbar
     def _toolbar(self, screen_w: float, screen_h: float) -> None:
         psim.SetNextWindowPos((screen_w / 2, screen_h - T.margin), psim.ImGuiCond_Always, (0.5, 1.0))
-        psim.PushStyleVar(psim.ImGuiStyleVar_WindowPadding, (8.0, 8.0))
-        psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (4.0, 0.0))
+        psim.PushStyleVar(psim.ImGuiStyleVar_WindowPadding, (T.px(8), T.px(8)))
+        psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.px(4), 0.0))
         psim.Begin("##toolbar", PANEL_FLAGS)
         for i, name in enumerate(VIEWS):
             if i:
@@ -904,15 +935,15 @@ class Viewer:
         psim.PopStyleVar(2)
 
     def _tool_separator(self) -> None:
-        psim.SameLine(0, 10)
+        psim.SameLine(0, T.px(10))
         x, y = psim.GetCursorScreenPos()
-        psim.GetWindowDrawList().AddLine((x, y + 8), (x, y + T.button_h - 8), _u32(T.border))
-        psim.Dummy((1, T.button_h))
-        psim.SameLine(0, 10)
+        psim.GetWindowDrawList().AddLine((x, y + T.px(8)), (x, y + T.button_h - T.px(8)), _u32(T.border), T.px(1))
+        psim.Dummy((T.px(1), T.button_h))
+        psim.SameLine(0, T.px(10))
 
     def _tool_button(self, label: str, *, active: bool = False) -> bool:
         tw, th = _measure(label, bold=active)
-        w, h = tw + 24, T.button_h
+        w, h = tw + 2 * T.px(12), T.button_h
         x, y = psim.GetCursorScreenPos()
         clicked = psim.InvisibleButton(f"##tb_{label}", (w, h))
         hovered = psim.IsItemHovered()
@@ -922,20 +953,21 @@ class Viewer:
         elif hovered:
             dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover), T.radius_frame)
         color = T.accent_on if active else (T.text if hovered else T.text_dim)
-        _draw_text(dl, (x + 12, y + (h - th) / 2), label, color, bold=active)
+        _draw_text(dl, (x + T.px(12), y + (h - th) / 2), label, color, bold=active)
         return clicked
 
     def _tool_switch(self, label: str, on: bool) -> bool:
         tw, th = _measure(label)
-        w, h = T.toggle_w + 8 + tw + 20, T.button_h
+        pad, gap = T.px(10), T.px(8)
+        w, h = T.toggle_w + gap + tw + 2 * pad, T.button_h
         x, y = psim.GetCursorScreenPos()
         clicked = psim.InvisibleButton(f"##ts_{label}", (w, h))
         hovered = psim.IsItemHovered()
         dl = psim.GetWindowDrawList()
         if hovered:
             dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover), T.radius_frame)
-        _switch(dl, x + 10, y + (h - T.toggle_h) / 2, on, hovered=hovered)
-        _draw_text(dl, (x + 10 + T.toggle_w + 8, y + (h - th) / 2), label, T.text if on else T.text_dim)
+        _switch(dl, x + pad, y + (h - T.toggle_h) / 2, on, hovered=hovered)
+        _draw_text(dl, (x + pad + T.toggle_w + gap, y + (h - th) / 2), label, T.text if on else T.text_dim)
         return clicked
 
     def _gesture_pill(self) -> None:
@@ -948,19 +980,20 @@ class Viewer:
         cw, _ = _measure(command, bold=True, size=T.size_caption)
         pw, _ = _measure(score, size=T.size_caption)
         h = T.button_h
-        w = 14 + sw + 16 + cw + (8 + pw if score else 0) + 14
+        pad, gap = T.px(14), T.px(8)
+        w = pad + sw + 2 * gap + cw + (gap + pw if score else 0) + pad
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
         dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface), h / 2)
         ty = y + (h - th) / 2
-        cx = x + 14
+        cx = x + pad
         _draw_text(dl, (cx, ty), source, T.text_muted, size=T.size_caption)
-        cx += sw + 8
-        dl.AddCircleFilled((cx, y + h / 2), 3.0, _u32(T.accent if fresh else T.text_muted))
-        cx += 8
+        cx += sw + gap
+        dl.AddCircleFilled((cx, y + h / 2), T.px(3), _u32(T.accent if fresh else T.text_muted))
+        cx += gap
         _draw_text(dl, (cx, ty), command, T.text if fresh else T.text_dim, bold=True, size=T.size_caption)
         if score:
-            _draw_text(dl, (cx + cw + 8, ty), score, T.text_muted, size=T.size_caption)
+            _draw_text(dl, (cx + cw + gap, ty), score, T.text_muted, size=T.size_caption)
         psim.Dummy((w, h))
 
     def _toast(self, screen_w: float) -> None:
@@ -974,9 +1007,9 @@ class Viewer:
         alpha = min(1.0, (2.5 - age) / 0.4)
         psim.SetNextWindowPos((screen_w / 2, T.margin), psim.ImGuiCond_Always, (0.5, 0.0))
         psim.PushStyleVar(psim.ImGuiStyleVar_Alpha, alpha)
-        psim.PushStyleVar(psim.ImGuiStyleVar_WindowPadding, (14.0, 8.0))
+        psim.PushStyleVar(psim.ImGuiStyleVar_WindowPadding, (T.px(14), T.px(8)))
         psim.Begin("##toast", PANEL_FLAGS | psim.ImGuiWindowFlags_NoInputs)
-        _wrapped(msg, T.text, 400)
+        _wrapped(msg, T.text, T.px(400))
         psim.End()
         psim.PopStyleVar(2)
 

@@ -17,9 +17,21 @@ from pathlib import Path
 from .commands import CommandBus, listen_udp
 from .gesture_control import parse_source
 from .scene import discover
+from .theme import SCALE_RANGE
 
 DEFAULT_RESULTS = Path("results/reconstruction/synthetic")
 DEFAULT_DATA = Path("data/reconstruction/synthetic")
+
+
+def parse_scale(text: str) -> float:
+    low, high = SCALE_RANGE
+    try:
+        scale = float(text)
+    except ValueError:
+        scale = 0.0
+    if not low <= scale <= high:
+        raise argparse.ArgumentTypeError(f"must be a number from {low:g} to {high:g}")
+    return scale
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +44,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--listen", type=int, metavar="PORT", help="accept gesture commands as JSON over UDP on 127.0.0.1")
     ap.add_argument("--min-score", type=float, default=0.0, help="ignore gesture predictions below this score")
     ap.add_argument("--size", default="1600x900", help="window size WxH")
+    ap.add_argument(
+        "--scale", type=parse_scale, default=1.0, help="text and panel size, 0.8 to 2 (1.5 for a projector)"
+    )
     ap.add_argument("--layers", help="comma-separated layers to show first (raw,cleaned,normals,mesh,support,flags)")
     ap.add_argument("--view", choices=["Front", "Side", "Top", "Iso"], help="starting view")
     ap.add_argument("--render", type=Path, help="save a screenshot (with UI) and exit instead of opening the window")
@@ -41,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         ap.error(str(exc))
 
-    from .polyscope_viewer import LAYERS, Viewer  # imported late so --help works without a GPU
+    from .polyscope_viewer import LAYERS, Viewer, set_scale  # imported late so --help works without a GPU
 
     folders = discover(args.results)
     bus = CommandBus(min_score=args.min_score)
@@ -49,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         listen_udp(bus, args.listen)
         print(f"Listening for gesture commands on udp://127.0.0.1:{args.listen}")
     data = args.data if args.data and args.data.exists() else None
+    set_scale(args.scale)
     viewer = Viewer(folders, data_root=data, bus=bus, start=args.object, camera=camera)
     width, height = (int(v) for v in args.size.lower().split("x"))
     viewer.init(width, height)
