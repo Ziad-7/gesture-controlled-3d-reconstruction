@@ -27,8 +27,10 @@ from .gesture_control import POSES, SKELETON, GestureCamera, HandMessage, hand_m
 from .gl_texture import Texture
 from .hand_icons import FINGER, ICONS
 from .pacing import frame_sleep
+from .photo_import import PhotoImport
+from .studio import Studio
 from .scene import ObjectView, find_object, group_flags, heat_colors, load_info, load_object, no_model_message, relief
-from .theme import THEME, Theme, hex_rgb, hex_rgba, scene_rgb, to_linear
+from .theme import THEME, THEMES, preferred_theme, remember_theme, Theme, hex_rgb, hex_rgba, scene_rgb, to_linear
 
 LAYERS = [
     ("raw", "Raw cloud"),
@@ -39,6 +41,7 @@ LAYERS = [
     ("flags", "Flagged regions"),
     ("texture", "Photo texture"),
 ]
+LAYER_KEYS = {key: str(i) for i, (key, _) in enumerate(LAYERS, 1)}
 LOOKS = [("texture", "Photo"), ("plain", "Plain"), ("support", "Heatmap")]  # how the mesh is drawn, one at a time
 SWITCHES = [(key, label) for key, label in LAYERS if key not in dict(LOOKS)]  # on or off independently
 VIEWS = {  # azimuth, elevation in degrees (z up, front = -y)
@@ -70,7 +73,9 @@ SHORTCUTS = [
     ("↑ / ↓", "Zoom"),
     ("R", "Reset view"),
     ("Space", "Auto-rotate"),
+    ("F", "Focus mode"),
     ("G", "Hand control"),
+    ("M", "Mute effects"),
     ("1 – 7", "Layers, mesh look"),
     ("Tab", "Next object"),
     ("P", "Screenshot"),
@@ -78,8 +83,8 @@ SHORTCUTS = [
     ("Wheel", "Zoom"),
 ]
 BADGE_PAD = 7  # left and right of a badge's text
-PREVIEW_HEIGHT = 198  # at most, so that the camera card ends above the toolbar
-ICON_SIZE = 38  # drawing of a pose
+PREVIEW_HEIGHT = 172  # at most, so that the camera card ends above the toolbar
+ICON_SIZE = 31  # drawing of a pose
 NO_LIMIT = 3.4e38  # FLT_MAX: no maximum text width
 
 _FONTS: dict[str, object] = {}
@@ -89,7 +94,7 @@ T = THEME
 def set_scale(scale: float) -> None:
     """Scale all text and layout sizes. Call before ``Viewer.init``."""
     global T
-    T = THEME.scaled(scale)
+    T = preferred_theme().scaled(scale)
 
 
 # --------------------------------------------------------------------- styling
@@ -102,13 +107,20 @@ def _prepare_fonts(atlas, theme: Theme | None = None):
         _FONTS["semibold"] = atlas.AddFontFromFileTTF(semibold, theme.size_body)
     else:  # machine without Segoe UI: ImGui's built-in font
         _FONTS["regular"] = _FONTS["semibold"] = atlas.AddFontDefault()
+    for key, filename, fallback in (
+        ("Caliper", "bahnschrift", "semibold"),
+        ("Folio", "georgia", "semibold"),
+        ("mono", "consola", "regular"),
+    ):
+        path = theme.font_path(f"C:/Windows/Fonts/{filename}.ttf")
+        _FONTS[key] = atlas.AddFontFromFileTTF(path, theme.size_body) if path else _FONTS[fallback]
     return _FONTS["regular"], _FONTS["regular"]
 
 
 def _configure_style(theme: Theme | None = None):
     theme = theme or T
     style = psim.GetStyle()
-    style.WindowRounding = theme.radius
+    style.WindowRounding = theme.radius_frame
     style.PopupRounding = theme.radius
     style.ChildRounding = theme.radius_frame
     style.FrameRounding = theme.radius_frame
@@ -157,7 +169,9 @@ def _u32(color: str, alpha: float = 1.0) -> int:
 
 
 def _font(bold: bool):
-    return _FONTS["semibold" if bold else "regular"]
+    if T.light:
+        return _FONTS["semibold" if bold else "regular"]
+    return _FONTS["Caliper" if bold else "mono"]
 
 
 def _measure(s: str, *, bold: bool = False, size: float | None = None, wrap: float = 0.0) -> tuple[float, float]:
@@ -210,17 +224,12 @@ def _fmt(value, digits: int = 3) -> str:
     return str(value)
 
 
-def _badge(dl, x: float, y: float, label: str, fg: str, bg: str, *, solid: bool = True) -> tuple[float, float]:
+def _badge(dl, x: float, y: float, label: str, fg: str) -> tuple[float, float]:
     tw, th = _measure(label, bold=True, size=T.size_caption)
     w, h = tw + 2 * T.px(BADGE_PAD), th + T.px(4)
     text_pos = (x + T.px(BADGE_PAD), y + T.px(2))
-    if solid:
-        dl.AddRectFilled((x, y), (x + w, y + h), _u32(fg), T.radius_badge)
-        _draw_text(dl, text_pos, label, bg, bold=True, size=T.size_caption)
-    else:
-        dl.AddRectFilled((x, y), (x + w, y + h), _u32(bg), T.radius_badge)
-        dl.AddRect((x, y), (x + w, y + h), _u32(fg, 0.55), T.radius_badge, 0, T.px(1))
-        _draw_text(dl, text_pos, label, fg, bold=True, size=T.size_caption)
+    dl.AddRect((x, y), (x + w, y + h), _u32(fg, 0.65), T.radius_frame, 0, T.px(1))
+    _draw_text(dl, text_pos, label, fg, bold=True, size=T.size_caption)
     return w, h
 
 
@@ -231,13 +240,12 @@ def _chevron(dl, a: tuple[float, float], tip: tuple[float, float], b: tuple[floa
     dl.PathStroke(_u32(color), 0, 1.5 * T.scale)
 
 
-def _switch(dl, x: float, y: float, on: bool, *, hovered: bool = False, enabled: bool = True) -> None:
-    w, h, knob = T.toggle_w, T.toggle_h, T.toggle_knob
-    alpha = 1.0 if enabled else 0.4
-    track = (T.accent_hover if hovered else T.accent) if on else (T.surface_active if hovered else T.border)
-    dl.AddRectFilled((x, y), (x + w, y + h), _u32(track, alpha), h / 2)
-    cx = x + w - h / 2 if on else x + h / 2
-    dl.AddCircleFilled((cx, y + h / 2), knob / 2, _u32(T.accent_on if on else T.text_dim, alpha))
+def _indicator(dl, x, y, on, enabled):
+    size, inset = T.px(15), T.px(3)
+    color = T.accent if on else T.text_muted if enabled else T.border
+    dl.AddRect((x, y), (x + size, y + size), _u32(color))
+    if on:
+        dl.AddRectFilled((x + inset, y + inset), (x + size - inset, y + size - inset), _u32(color))
 
 
 def _tone(tone: str) -> str:
@@ -269,9 +277,10 @@ class Viewer:
         start: str | None = None,
         camera: int | str = 0,
     ):
-        if not folders:
-            raise SystemExit("No result folders found (expected <results>/<object>/result.json).")
         self.folders = folders
+        self.upload = PhotoImport()
+        self.studio = None
+        self.home = self.focus = False
         self.data_root = data_root
         self.bus = bus or CommandBus()
         self.screenshot_dir = screenshot_dir or SCREENSHOTS
@@ -293,7 +302,7 @@ class Viewer:
         self.flag_places: list[int] = []  # the place each group shows
         self.chosen_flag: int | None = None  # index into obj.flags
         self.flag_radius = 0.01  # of a marker in the scene
-        self.show_metrics = False  # "Details" on the quality card, when it does not fit in full
+        self.show_metrics = False  # expand quality metrics and flag descriptions together
         self.camera = camera
         self.hand: GestureCamera | None = None  # running camera, if hand control is on
         self.hand_command = Command.NONE
@@ -311,8 +320,10 @@ class Viewer:
         self.last_view: tuple | None = None  # camera and window size, to notice any movement
 
     # ---------------------------------------------------------------- setup
-    def init(self, width: int = 1600, height: int = 900) -> None:
-        ps.set_program_name("Reconstruction viewer")
+    def init(self, width: int = 1600, height: int = 900, *, home=False) -> None:
+        self.studio = Studio(self.infos)
+        self.home = home or not self.folders
+        ps.set_program_name("Orbit | 3D Studio")
         ps.set_use_prefs_file(False)
         ps.set_prepare_imgui_fonts_callback(_prepare_fonts)
         ps.set_configure_imgui_style_callback(_configure_style)
@@ -327,9 +338,37 @@ class Viewer:
         ps.set_ground_plane_mode("shadow_only")
         ps.set_shadow_darkness(0.55)
         ps.set_shadow_blur_iters(6)
-        ps.set_SSAA_factor(2)
+        ps.set_SSAA_factor(1)
         ps.set_user_callback(self.frame)
-        self.select(self.index)
+        if not self.home:
+            self.select(self.index)
+
+    def change_theme(self, name):
+        global T
+        T = THEMES[name].scaled(T.scale)
+        _configure_style(T)
+        ps.set_background_color(scene_rgb(T.viewport))
+        ps.request_redraw()
+        remember_theme(T)
+
+    def open_model(self, index):
+        self.home = self.focus = False
+        self.select(index)
+
+    def go_home(self):
+        self.set_hand_control(False)
+        self.auto_rotate = self.help_open = self.focus = False
+        self.home = True
+        ps.remove_all_structures()
+        self.cache.clear()
+        self.obj = None
+        self.studio.show("create")
+
+    def start_import(self, paths=None):
+        try:
+            self.upload.start(paths)
+        except OSError as exc:
+            self.upload.error = str(exc)
 
     # ---------------------------------------------------------------- scene
     def _load(self, i: int) -> ObjectView:
@@ -337,7 +376,21 @@ class Viewer:
         if folder not in self.cache:
             while len(self.cache) >= CACHED_OBJECTS:
                 self.cache.pop(next(iter(self.cache)))
-            self.cache[folder] = load_object(folder, self.data_root)
+            obj = load_object(folder, self.data_root)
+            if (obj.result.get("coordinate_system") or {}).get("convention") == "opencv":
+                # Camera coordinates have y down. Display the first camera upright
+                # in the z-up viewer, with a proper rotation (no reflection).
+                rotation = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)
+                if obj.mesh is not None:
+                    obj.mesh.vertices = obj.mesh.vertices @ rotation
+                for cloud in (obj.raw, obj.cleaned):
+                    if cloud is not None:
+                        cloud.points = cloud.points @ rotation
+                        if cloud.normals is not None:
+                            cloud.normals = cloud.normals @ rotation
+                for flag in obj.flags:
+                    flag["centroid"] = (flag["centroid"] @ rotation).tolist()
+            self.cache[folder] = obj
         return self.cache[folder]
 
     def select(self, i: int) -> None:
@@ -545,6 +598,8 @@ class Viewer:
         while path.exists():  # several in one second
             path, n = self.screenshot_dir / f"{stem}_{n}.png", n + 1
         ps.screenshot(str(path), transparent_bg=False, include_UI=include_ui)
+        if self.studio is not None:
+            self.studio.effects.play("shutter")
         self.toast = (f"Saved to {path.as_posix()}", time.perf_counter())
         return path
 
@@ -620,25 +675,57 @@ class Viewer:
 
     # ---------------------------------------------------------------- frame
     def frame(self) -> None:
+        if psim.IsKeyPressed(psim.ImGuiKey_M, False):
+            self.studio.effects.toggle()
+            self.studio.effects.play("on")
+        surface = self.upload.poll()
+        if self.upload.picked:
+            self.studio.review(self.upload.picked)
+            self.upload.picked = None
+        if surface is not None:
+            self.folders.append(surface)
+            self.infos.append(load_info(surface))
+            self.studio.link_model(len(self.infos) - 1, self.infos[-1])
+            self.open_model(len(self.folders) - 1)
+            self.studio.effects.play("finish")
+            self.toast = ("Model saved and opened", time.perf_counter())
         now = time.perf_counter()
         dt, self.last_time = min(now - self.last_time, 0.1), now
+        w, h = psim.GetIO().DisplaySize
+        if self.home:
+            self.bus.drain()
+            self.studio.draw(self, T, _FONTS, w, h)
+            if self.paced:
+                moving = (
+                    self.studio.opening.capture is not None
+                    or self.studio.page == "team"
+                    or (self.studio.page == "create" and not self.studio.demo.paused)
+                    or self.upload.process is not None
+                )
+                self._pace(moving)
+            return
+        if psim.IsKeyPressed(psim.ImGuiKey_F, False):
+            self.focus = not self.focus
         self._keyboard()
         events = self.bus.drain()
         for event in events:
             self.apply(event.command)
         self._hand_motion(dt)
         self._animate(dt)
-        w, h = psim.GetIO().DisplaySize
         self._chosen_marker(w, h)
-        self._left_card()
+        if not self.focus:
+            self._bearing(w)
+            self._left_card()
         wide = w >= T.px(WIDE_WINDOW)
-        if self.hand is not None:
+        if self.hand is not None and not self.focus:
             self._hand_card(T.margin + T.left_width + T.card_gap if wide else w - T.margin - T.left_width)
-        if self.hand is None or wide:
+        if not self.focus and (self.hand is None or wide):
             bottom = self._quality_card(w)
             self._flags_card(w, bottom + T.card_gap)
         self._no_model(w, h, wide)
         self._toolbar(w, h)
+        if self.home:
+            return
         self._hand_banner(w, self._help_card(w, h))
         self._toast(w)
         if self.paced:
@@ -676,11 +763,40 @@ class Viewer:
         self.last_frame = time.perf_counter()
 
     # ---------------------------------------------------------------- left card
+    def _bearing(self, width: float) -> None:
+        """Azimuth scale driven by the camera, including mouse and hand motion."""
+        left = T.margin + T.left_width + T.card_gap
+        if self.hand and width >= T.px(WIDE_WINDOW):
+            left += T.left_width + T.card_gap
+        room = min(width / 2 - left, width / 2 - T.margin - T.right_width - T.card_gap)
+        if room < T.px(125) or self.toast is not None:
+            return
+        dx, dy, _ = self._camera() - np.asarray(ps.get_view_center())
+        angle = math.degrees(math.atan2(dx, -dy)) % 360
+        dl = psim.GetBackgroundDrawList()
+        cx, y = width / 2, T.margin
+        pitch = T.px(9)
+        limit = int(min(room, T.px(320)) / pitch)
+        for i in range(-limit, limit + 1):
+            mark = math.floor(angle / 2) + i
+            x = cx + (mark - angle / 2) * pitch
+            h = T.px(14 if mark % 15 == 0 else 9 if mark % 5 == 0 else 5)
+            dl.AddLine((x, y), (x, y + h), _u32(T.text_muted, 0.8 if mark % 5 == 0 else 0.36))
+        dl.AddLine((cx, y - T.px(2)), (cx, y + T.px(16)), _u32(T.accent), T.px(2))
+        label = f"AZ  {round(angle) % 360:03d}°"
+        last = self.bus.last
+        if last and last.command is not Command.NONE and time.time() - last.time < 1.5:
+            detail = last.source if last.score is None else f"{last.score:.0%}"
+            label = f"{last.command.label.upper()}   /   {detail}"
+        tw, _ = _measure(label, size=T.size_caption)
+        _draw_text(dl, (cx - tw / 2, y + T.px(21)), label, T.text_dim, size=T.size_caption)
+
     def _left_card(self) -> None:
         psim.SetNextWindowPos((T.margin, T.margin))
         psim.SetNextWindowSize((T.left_width, 0))
         psim.Begin("##left", PANEL_FLAGS)
-        _title("Objects")
+        _title("SCENE  //  MODELS")
+
         psim.Dummy((0, T.px(2)))
         psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, T.px(2)))
         width = psim.GetContentRegionAvail()[0]
@@ -696,6 +812,7 @@ class Viewer:
                     psim.SetScrollHereY(0.5)
                 self.listed_index = i
             if clicked and i != self.index:
+                self.studio.effects.play("inspect")
                 self.listed_index = i  # clicked, so already in sight
                 self.select(i)
         if scroll:
@@ -703,7 +820,7 @@ class Viewer:
         psim.PopStyleVar(1)
         psim.Dummy((0, T.px(2)))
         _divider()
-        _title("Layers")
+        _title("LAYERS")
         psim.Dummy((0, T.px(2)))
         psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.gap, 0.0))
         if any(self.available.values()):
@@ -724,23 +841,21 @@ class Viewer:
         hovered = psim.IsItemHovered()
         selected = i == self.index
         dl = psim.GetWindowDrawList()
+        if selected or hovered:
+            fill = T.surface if selected else T.surface_hover
+            dl.AddRectFilled((x, y), (x + width, y + h), _u32(fill))
         if selected:
-            dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.accent_dim), T.radius_frame)
-            dl.AddRect((x, y), (x + width, y + h), _u32(T.accent), T.radius_frame, 0, T.px(1))
-        elif hovered:
-            dl.AddRectFilled((x, y), (x + width, y + h), _u32(T.surface_hover), T.radius_frame)
+            dl.AddRectFilled((x, y), (x + T.px(3), y + h), _u32(T.accent))
         color, _ = _status(obj.grade, obj.ok)
-        cx, cy = x + T.px(16), y + h / 2
-        if obj.ok:
-            dl.AddCircleFilled((cx, cy), T.px(4), _u32(color))
-        else:
-            dl.AddCircle((cx, cy), T.px(4), _u32(color), 0, 1.6 * T.scale)
-        _, th = _measure(obj.name)
-        _draw_text(dl, (x + T.px(30), y + (h - th) / 2), obj.name, T.text if selected else T.text_dim, bold=selected)
-        tag = obj.grade if obj.ok else "failed"
-        if (hovered or selected) and tag:
-            tw, ch = _measure(tag, size=T.size_caption)
-            _draw_text(dl, (x + width - tw - T.px(12), y + (h - ch) / 2), tag, T.text_muted, size=T.size_caption)
+        dl.AddCircleFilled((x + width - T.px(10), y + h / 2), T.px(3), _u32(color))
+        label = obj.name if T.light else obj.name.upper()
+        dl.PushClipRect((x, y), (x + width - T.px(20), y + h), True)
+        _draw_text(dl, (x + T.px(12), y + (h - T.size_body) / 2), label,
+                   T.accent if selected else T.text_dim, bold=selected)
+        dl.PopClipRect()
+        if hovered:
+            psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+            psim.SetTooltip(f"{obj.name}  /  {obj.grade or obj.status}")
         return clicked
 
     def _layer_row(self, key: str, label: str) -> None:
@@ -749,24 +864,23 @@ class Viewer:
         h = T.row_layer
         enabled = self.available[key]
         clicked = psim.InvisibleButton(f"##layer_{key}", (width, h))
-        hovered = psim.IsItemHovered() and enabled
+        hovered = psim.IsItemHovered()
         if clicked and enabled:
+            self.studio.effects.play("off" if self.layers[key] else "on")
             self.set_layer(key, not self.layers[key])
         on = self.layers[key] and enabled
         dl = psim.GetWindowDrawList()
-        if hovered:
-            dl.AddRectFilled((x - T.px(6), y), (x + width + T.px(6), y + h), _u32(T.surface_hover, 0.7), T.radius_frame)
-        _, th = _measure(label)
-        color = T.text if on else (T.text_dim if enabled else T.text_muted)
-        _draw_text(dl, (x, y + (h - th) / 2), label, color, bold=on)
-        if enabled:
-            _switch(dl, x + width - T.toggle_w, y + (h - T.toggle_h) / 2, on, hovered=hovered)
-        else:
-            note = "none" if key == "flags" else "not available"
-            nw, nh = _measure(note, size=T.size_caption)
-            _draw_text(dl, (x + width - nw, y + (h - nh) / 2), note, T.text_muted, size=T.size_caption)
-        if hovered:
+        if hovered and enabled:
+            dl.AddRectFilled((x - T.px(4), y), (x + width, y + h), _u32(T.surface_hover, 0.7))
             psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+        if hovered and not enabled:
+            psim.SetTooltip("No flags" if key == "flags" else "Unavailable for this model")
+        _indicator(dl, x, y + (h - T.px(15)) / 2, on, enabled)
+        color = T.accent if on else T.text_dim if enabled else T.text_muted
+        _draw_text(dl, (x + T.px(27), y + (h - T.size_body) / 2), label, color, bold=on)
+        shortcut = LAYER_KEYS[key] if enabled else "—"
+        _draw_text(dl, (x + width - T.px(14), y + (h - T.size_caption) / 2),
+                   shortcut, T.text_muted, size=T.size_caption)
 
     def _look_row(self) -> None:
         """Segmented control for the mesh: photo, plain or heat map. Picking one also shows the mesh."""
@@ -782,6 +896,7 @@ class Viewer:
             sx = x + i * seg
             psim.SetCursorScreenPos((sx, y))
             if psim.InvisibleButton(f"##look_{key}", (seg, h)):
+                self.studio.effects.play("select")
                 self.set_layer(key, True)
             hovered, on = psim.IsItemHovered(), self.is_shown(key)
             if on:
@@ -791,9 +906,9 @@ class Viewer:
                 dl.AddRectFilled((sx, y), (sx + seg, y + h), _u32(T.surface_active), T.radius_frame)
             if hovered:
                 psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
-            tw, th = _measure(label, bold=on)
-            color = T.text if on or hovered else T.text_dim
-            _draw_text(dl, (sx + (seg - tw) / 2, y + (h - th) / 2), label, color, bold=on)
+            tw, th = _measure(label, bold=on, size=T.size_caption)
+            color = T.accent if on else T.text if hovered else T.text_dim
+            _draw_text(dl, (sx + (seg - tw) / 2, y + (h - th) / 2), label, color, bold=on, size=T.size_caption)
         psim.Dummy((width, T.gap))
         if self.is_shown("support"):
             self._support_legend()
@@ -803,14 +918,14 @@ class Viewer:
         width = psim.GetContentRegionAvail()[0]
         dl = psim.GetWindowDrawList()
         _, th = _measure("0", size=T.size_caption)
-        _draw_text(dl, (x, y), "Distance to the nearest point", T.text_dim, size=T.size_caption)
+        _draw_text(dl, (x, y), "Nearest point distance", T.text_dim, size=T.size_caption)
         y += th + T.px(4)
         seg = width / (len(VIRIDIS) - 1)
         for i in range(len(VIRIDIS) - 1):
             a, b = _u32(VIRIDIS[i]), _u32(VIRIDIS[i + 1])
             dl.AddRectFilledMultiColor((x + i * seg, y), (x + (i + 1) * seg, y + T.gap), a, b, b, a)
         y += T.gap + T.px(4)
-        _draw_text(dl, (x, y), "on the points", T.text_muted, size=T.size_caption)
+        _draw_text(dl, (x, y), "0", T.text_muted, size=T.size_caption)
         label = f"{SUPPORT_RANGE:g}+ spacings away"
         tw, _ = _measure(label, size=T.size_caption)
         _draw_text(dl, (x + width - tw, y), label, T.text_muted, size=T.size_caption)
@@ -854,7 +969,7 @@ class Viewer:
         psim.Begin("##hand", PANEL_FLAGS)
         width = psim.GetContentRegionAvail()[0]
         snap, error = self.hand.snapshot, self.hand.error
-        _title("Hand control")
+        _title("GESTURES")
         if error:
             _wrapped(error, T.danger, width)
             if psim.Button("Try again", (width, T.button_h)):
@@ -875,13 +990,14 @@ class Viewer:
     def _camera_status(self, stale: bool) -> None:
         live = isinstance(self.hand.source, int)
         x, y = psim.GetCursorScreenPos()
-        y -= T.px(4)  # closer to the title
+        y -= T.size_body + T.gap
         dl = psim.GetWindowDrawList()
         color = T.warn if stale else T.good if live else T.accent
-        dl.AddCircleFilled((x + T.px(4), y + T.size_caption / 2 + T.px(1)), T.px(4), _u32(color))
-        text = "Camera on, not recorded" if live else "Replay"
-        _draw_text(dl, (x + T.px(16), y), text, T.text_dim, size=T.size_caption)
-        psim.Dummy((1, T.size_caption - T.px(4)))
+        text = "PAUSED" if stale else "LIVE" if live else "REPLAY"
+        tw, _ = _measure(text, size=T.size_caption)
+        x += psim.GetContentRegionAvail()[0] - tw
+        dl.AddCircleFilled((x - T.px(10), y + T.size_caption / 2), T.px(3), _u32(color))
+        _draw_text(dl, (x, y), text, color, size=T.size_caption)
 
     def _hand_preview(self, snap, width: float, stale: bool) -> None:
         if self.preview is None:
@@ -917,15 +1033,13 @@ class Viewer:
         color = _tone(message.tone)
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
-        note_y = y + T.size_value + T.px(2)
-        bar_y, bar_h = note_y + T.size_caption + T.px(6), T.px(4)
-        size = T.size_value if _measure(message.title, bold=True, size=T.size_value)[0] <= width else T.size_body
-        _draw_text(dl, (x, note_y - T.px(2) - size), message.title, color, bold=True, size=size)
+        bar_y, bar_h = y + T.size_body + T.px(6), T.px(3)
+        _draw_text(dl, (x, y), message.title, color, bold=True)
         if snap is not None and snap.pose in POSES and not stale:
-            match = f"{100 * snap.score:.0f}% match"
+            match = f"{100 * snap.score:.0f}%"
             mw, _ = _measure(match, size=T.size_caption)
-            _draw_text(dl, (x + width - mw, note_y), match, T.text_muted, size=T.size_caption)
-        _draw_text(dl, (x, note_y), message.note, T.text_muted, size=T.size_caption)
+            if _measure(message.title, bold=True)[0] + mw + T.gap <= width:
+                _draw_text(dl, (x + width - mw, y), match, T.text_muted, size=T.size_caption)
         dl.AddRectFilled((x, bar_y), (x + width, bar_y + bar_h), _u32(T.border), T.px(2))
         if message.progress > 0:
             dl.AddRectFilled((x, bar_y), (x + width * message.progress, bar_y + bar_h), _u32(color), T.px(2))
@@ -933,7 +1047,7 @@ class Viewer:
 
     def _hand_numbers(self, snap, width: float, stale: bool) -> None:
         cells = [
-            ("Last response", "—" if snap.response_ms is None else f"{snap.response_ms:.0f} ms"),
+            ("Response", "—" if snap.response_ms is None else f"{snap.response_ms:.0f} ms"),
             ("Camera", "—" if stale else f"{snap.fps:.0f} fps"),
             ("Inference", f"{snap.inference_ms:.0f} ms"),
             ("Palm", "—" if snap.palm_px is None or stale else f"{snap.palm_px:.0f} px"),
@@ -941,11 +1055,11 @@ class Viewer:
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
         pitch = T.size_caption + T.px(4)
-        split = width - T.px(104)
+        split = width - T.px(106)
         for i, (label, value) in enumerate(cells):
             cx, right = (x + split, x + width) if i % 2 else (x, x + split - T.px(12))
             cy = y + (i // 2) * pitch
-            _draw_text(dl, (cx, cy), label, T.text_muted, size=T.size_caption)
+            _draw_text(dl, (cx, cy), label, T.text_muted, size=T.px(13))
             vw, _ = _measure(value, bold=True, size=T.size_caption)
             _draw_text(dl, (right - vw, cy), value, T.text, bold=True, size=T.size_caption)
         psim.Dummy((width, pitch + T.size_caption))
@@ -954,21 +1068,21 @@ class Viewer:
         """The five poses and what they do. The pose being shown takes the colour of the message."""
         x, y = psim.GetCursorScreenPos()
         dl = psim.GetWindowDrawList()
-        icon, row = T.px(ICON_SIZE), T.px(ICON_SIZE + 4)
-        for i, (key, (name, action)) in enumerate(POSES.items()):
+        icon, row = T.px(ICON_SIZE), T.px(ICON_SIZE + 5)
+        for i, (key, (_, action)) in enumerate(POSES.items()):
             on = key == pose
             color = _tone(message.tone) if on else T.text
             top = y + i * row
             _pose_icon(dl, x, top, icon, ICONS[key], color if on else T.text_dim)
-            tx, ty = x + icon + T.px(12), top + icon / 2 - T.size_caption
-            _draw_text(dl, (tx, ty), action, color, bold=True, size=T.size_caption)
-            _draw_text(dl, (tx, ty + T.size_caption), name, T.text if on else T.text_muted, size=T.size_caption)
+            tx, ty = x + icon + T.px(14), top + (icon - T.size_body) / 2
+            _draw_text(dl, (tx, ty), action, color, bold=on)
         psim.Dummy((width, len(POSES) * row - T.px(4)))
 
     # ---------------------------------------------------------------- right cards
     def _metric(self, label: str, value: str, color: str | None = None) -> None:
         x, y = psim.GetCursorScreenPos()
         width = psim.GetContentRegionAvail()[0]
+        width = min(width, T.right_width - 2 * T.pad)
         dl = psim.GetWindowDrawList()
         _, th = _measure(label)
         ty = y + (T.row_metric - th) / 2
@@ -988,19 +1102,16 @@ class Viewer:
         x, y = psim.GetCursorScreenPos()
         width = psim.GetContentRegionAvail()[0]
         dl = psim.GetWindowDrawList()
-        _draw_text(dl, (x, y), "Quality", T.text, bold=True)
-        fg, on = _status(obj.grade, obj.ok)
-        badge = (obj.grade or "—").capitalize() if obj.ok else "Failed"
+        _draw_text(dl, (x, y), "QUALITY", T.text, bold=True)
+        fg, _ = _status(obj.grade, obj.ok)
+        badge = (obj.grade or "—").upper() if obj.ok else "FAILED"
         bw, _ = _measure(badge, bold=True, size=T.size_caption)
-        _badge(dl, x + width - bw - 2 * T.px(BADGE_PAD), y - T.px(1), badge, fg, on)
-        if obj.ok and not self._metrics_fit(width):
-            tw, _ = _measure("Quality", bold=True)
+        _badge(dl, x + width - bw - 2 * T.px(BADGE_PAD), y - T.px(1), badge, fg)
+        if obj.ok:
+            tw, _ = _measure("QUALITY", bold=True)
             if self._details_toggle(x + tw + T.px(12), y):
                 self.show_metrics = not self.show_metrics
             psim.SetCursorScreenPos((x, y))
-            show_metrics = self.show_metrics
-        else:
-            show_metrics = True
         psim.Dummy((width, T.size_body + T.px(4)))
 
         if not obj.ok:
@@ -1013,15 +1124,32 @@ class Viewer:
             self._metric("Views registered", reg)
         else:
             self._fscore_box(obj.quality.get("fscore"), width)
-            if show_metrics:
-                for metric in self._metrics(obj.quality):
-                    self._metric(*metric)
+            metrics = self._metrics(obj.quality)
             artifacts = obj.result.get("artifacts") or []
-            if artifacts:
-                psim.Dummy((0, T.px(2)))
-                _divider()
-                for a in artifacts:
-                    _wrapped(f"• {a}", T.warn, width)
+            if self.show_metrics:
+                # Keep one flag row usable even with a long report on a small display.
+                reserve = self._flags_header_height() + self._flag_rows_height(self.flag_groups[:1], width)
+                room = self._cards_bottom() - psim.GetCursorScreenPos()[1] - T.pad - T.card_gap - reserve
+                needed = len(metrics) * T.row_metric
+                if artifacts:
+                    needed += T.px(10) + 2 * T.gap
+                    needed += sum(T.gap + _measure(f"• {a}", size=T.size_caption, wrap=width)[1] for a in artifacts)
+                scroll = needed > room
+                if scroll:
+                    psim.BeginChild("##metrics", (width + T.px(10), max(room, 2 * T.row_metric)))
+                for metric in metrics:
+                    self._metric(*metric)
+                if artifacts:
+                    psim.Dummy((0, T.px(2)))
+                    _divider()
+                    for a in artifacts:
+                        _wrapped(f"• {a}", T.warn, width)
+                if scroll:
+                    psim.EndChild()
+            else:
+                for metric in metrics:
+                    if metric[0] in ("Triangles", "Watertight"):
+                        self._metric(*metric)
         bottom = psim.GetWindowPos()[1] + psim.GetWindowSize()[1]
         psim.End()
         return bottom
@@ -1052,18 +1180,6 @@ class Viewer:
             rows.append(("Silhouette IoU", _fmt(iou), None))
         return rows
 
-    def _metrics_fit(self, width: float) -> bool:
-        """Is there room for every metric with two flag groups below?"""
-        obj = self.obj
-        h = 2 * T.pad + T.size_body + T.px(4) + T.gap + self._fscore_height()
-        h += T.gap + T.row_metric * len(self._metrics(obj.quality)) - T.gap
-        artifacts = obj.result.get("artifacts") or []
-        if artifacts:
-            h += T.gap + T.px(2) + T.gap + T.px(8)
-            h += sum(T.gap + _measure(f"• {a}", size=T.size_caption, wrap=width)[1] for a in artifacts)
-        flags = self._flags_header_height() + self._flag_rows_height(self.flag_groups[:2], width)
-        return T.margin + h + T.card_gap + flags <= self._cards_bottom()
-
     def _details_toggle(self, x: float, y: float) -> bool:
         label = "Details"
         tw, th = _measure(label, size=T.size_caption)
@@ -1074,7 +1190,7 @@ class Viewer:
         clicked = psim.InvisibleButton("##details", (w, h))
         hovered = psim.IsItemHovered()
         dl = psim.GetWindowDrawList()
-        dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover if hovered else T.surface), T.radius_badge)
+        dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover if hovered else T.surface), T.radius_frame)
         color = T.text if hovered else T.text_dim
         _draw_text(dl, (x + pad, y + T.px(2)), label, color, size=T.size_caption)
         cx, cy = x + w - pad - arrow, y + h / 2
@@ -1135,13 +1251,13 @@ class Viewer:
         x, y = psim.GetCursorScreenPos()
         width = psim.GetContentRegionAvail()[0]
         dl = psim.GetWindowDrawList()
-        _draw_text(dl, (x, y), "Flags", T.text, bold=True)
+        _draw_text(dl, (x, y), "FLAGS", T.text, bold=True)
         count = str(len(obj.flags))
         cw, _ = _measure(count, size=T.size_caption)
         _draw_text(dl, (x + width - cw, y + T.px(1)), count, T.text_muted, size=T.size_caption)
         psim.Dummy((width, T.size_body + T.px(2)))
         if not obj.flags:
-            _wrapped("Nothing flagged for R1 or R2.", T.text_muted, width)
+            _wrapped("No flagged regions", T.text_muted, width)
         else:
             room = self._cards_bottom() - top - self._flags_header_height()
             height = min(self._flag_rows_height(self.flag_groups, width), room)
@@ -1154,7 +1270,9 @@ class Viewer:
         psim.End()
 
     def _flag_row_height(self, group: list[int], width: float) -> float:
-        """One title line and the longest message of the group, so that browsing it moves nothing."""
+        """Reserve the longest description in the expanded view."""
+        if not self.show_metrics:
+            return T.row_flag
         pad = T.px(10)
         messages = (str(self.obj.flags[i].get("message", "")) for i in group)
         longest = max(_measure(m, size=T.size_caption, wrap=width - 2 * pad)[1] for m in messages)
@@ -1190,9 +1308,9 @@ class Viewer:
         hovered = psim.IsItemHovered()
         selected = self.chosen_flag == group[place]
         color = self._flag_color(flag)
-        bw, _ = _badge(dl, x + pad, y + pad - T.px(1), target, color, T.panel, solid=False)
+        bw, _ = _badge(dl, x + pad, y + pad - T.px(1), target, color)
         title_x = x + pad + bw + T.px(8)
-        if len(group) > 1:
+        if self.show_metrics and len(group) > 1:
             places = f"{kind}, {len(group)} places"
             if title_x + _measure(places, bold=True)[0] <= bx:
                 kind = places
@@ -1200,14 +1318,17 @@ class Viewer:
         if hovered:
             psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
             if len(group) == 1:
-                hint = "Look at it"
+                hint = "Locate"
                 hw, _ = _measure(hint, size=T.size_caption)
                 _draw_text(dl, (x + width - hw - pad, y + pad + T.px(1)), hint, T.accent, size=T.size_caption)
         message_y = y + pad + T.size_body + T.px(6)
         text = T.text if selected else T.text_dim
-        _draw_text(dl, (x + pad, message_y), message, text, size=T.size_caption, wrap=width - 2 * pad)
+        if self.show_metrics:
+            _draw_text(dl, (x + pad, message_y), message, text, size=T.size_caption, wrap=width - 2 * pad)
+        elif hovered:
+            psim.SetTooltip(message)
         dl.ChannelsSetCurrent(0)
-        fill = T.accent_dim if selected else (T.surface_hover if hovered else T.surface)
+        fill = T.accent_dim if selected else (T.surface_hover if hovered else T.panel)
         dl.AddRectFilled((x, y), (x + width, y + h), _u32(fill), T.radius_frame)
         if selected:
             dl.AddRect((x, y), (x + width, y + h), _u32(T.accent), T.radius_frame, 0, T.px(1))
@@ -1215,6 +1336,7 @@ class Viewer:
         if step:
             self.flag_places[n] = (place + step) % len(group)
         if step or clicked:
+            self.studio.effects.play("turn")
             self._look_at_flag(group[self.flag_places[n]])
 
     def _step_button(self, name: str, x: float, y: float, size: float, direction: int) -> bool:
@@ -1224,7 +1346,7 @@ class Viewer:
         hovered = psim.IsItemHovered()
         dl = psim.GetWindowDrawList()
         if hovered:
-            dl.AddRectFilled((x, y), (x + size, y + size), _u32(T.surface_active), T.radius_badge)
+            dl.AddRectFilled((x, y), (x + size, y + size), _u32(T.surface_active), T.radius_frame)
             psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
         cx, cy, a = x + size / 2, y + size / 2, T.px(4)
         tip = direction * a / 2
@@ -1272,29 +1394,37 @@ class Viewer:
         psim.PushStyleVar(psim.ImGuiStyleVar_WindowPadding, (T.px(8), T.px(8)))
         psim.PushStyleVar(psim.ImGuiStyleVar_ItemSpacing, (T.px(4), 0.0))
         psim.Begin("##toolbar", PANEL_FLAGS)
+        back = self._tool_button("Studio", sound="back")
+        self._tool_separator()
         for i, name in enumerate(VIEWS):
             if i:
                 psim.SameLine()
-            if self._tool_button(name, active=self.active_view == name):
+            if self._tool_button(name, active=self.active_view == name, sound="turn"):
                 self.auto_rotate = False
                 self.set_view(name)
         self._tool_separator()
-        if self._tool_switch("Auto-rotate", self.auto_rotate):
+        if self._tool_button("Reset", sound="navigate"):
+            self.apply(Command.RESET)
+        psim.SameLine()
+        if self._tool_button("Auto", active=self.auto_rotate):
             self.auto_rotate = not self.auto_rotate
         psim.SameLine()
-        if self._tool_switch("Hand control", self.hand is not None):
+        if self._tool_button("Hand", active=self.hand is not None):
             self.set_hand_control(self.hand is None)
-        psim.SameLine()
-        if self._tool_button("Screenshot"):
-            self.screenshot()
         self._tool_separator()
-        self._gesture_pill()
+        if self._tool_button("Screenshot", sound=None):
+            self.screenshot()
+        psim.SameLine()
+        if self._tool_button("Focus", active=self.focus):
+            self.focus = not self.focus
         psim.SameLine()
         if self._tool_button("?", active=self.help_open):
             self.help_open = not self.help_open
         self.help_hovered = psim.IsItemHovered()
         psim.End()
         psim.PopStyleVar(2)
+        if back:
+            self.go_home()
 
     def _tool_separator(self) -> None:
         psim.SameLine(0, T.px(8))
@@ -1303,58 +1433,28 @@ class Viewer:
         psim.Dummy((T.px(1), T.button_h))
         psim.SameLine(0, T.px(8))
 
-    def _tool_button(self, label: str, *, active: bool = False) -> bool:
-        tw, th = _measure(label, bold=active)
-        w, h = _measure(label, bold=True)[0] + 2 * T.px(10), T.button_h  # same width when active
+    def _tool_button(self, label: str, *, active: bool = False, sound: str | None = "toggle") -> bool:
+        label = label if T.light else label.upper()
+        tw, th = _measure(label, size=T.size_caption)
+        w, h = tw + 2 * T.px(11), T.button_h
         x, y = psim.GetCursorScreenPos()
         clicked = psim.InvisibleButton(f"##tb_{label}", (w, h))
-        hovered = psim.IsItemHovered()
-        dl = psim.GetWindowDrawList()
-        if active:
-            dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.accent_hover if hovered else T.accent), T.radius_frame)
-        elif hovered:
-            dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover), T.radius_frame)
-        color = T.accent_on if active else (T.text if hovered else T.text_dim)
-        _draw_text(dl, (x + (w - tw) / 2, y + (h - th) / 2), label, color, bold=active)
-        return clicked
-
-    def _tool_switch(self, label: str, on: bool) -> bool:
-        tw, th = _measure(label)
-        pad, gap = T.px(10), T.px(8)
-        w, h = T.toggle_w + gap + tw + 2 * pad, T.button_h
-        x, y = psim.GetCursorScreenPos()
-        clicked = psim.InvisibleButton(f"##ts_{label}", (w, h))
+        if clicked and sound:
+            if sound == "toggle":
+                sound = "off" if active else "on"
+            self.studio.effects.play(sound)
         hovered = psim.IsItemHovered()
         dl = psim.GetWindowDrawList()
         if hovered:
-            dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface_hover), T.radius_frame)
-        _switch(dl, x + pad, y + (h - T.toggle_h) / 2, on, hovered=hovered)
-        _draw_text(dl, (x + pad + T.toggle_w + gap, y + (h - th) / 2), label, T.text if on else T.text_dim)
+            psim.SetMouseCursor(psim.ImGuiMouseCursor_Hand)
+        if active or hovered:
+            fill = T.accent_dim if active else T.surface_hover
+            dl.AddRectFilled((x, y), (x + w, y + h), _u32(fill), T.radius_frame)
+        border = T.accent if active else T.text_muted if hovered else T.border
+        dl.AddRect((x, y), (x + w, y + h), _u32(border), T.radius_frame)
+        color = T.accent if active else T.text if hovered else T.text_dim
+        _draw_text(dl, (x + (w - tw) / 2, y + (h - th) / 2), label, color, size=T.size_caption)
         return clicked
-
-    def _gesture_pill(self) -> None:
-        """Last command, with its score or where it came from. Fixed width, so the toolbar stays put."""
-        last = self.bus.last
-        fresh = last is not None and time.time() - last.time < 1.5
-        command = last.command.label if last is not None else "waiting"
-        detail = last.source if last is not None else "gesture"
-        if last is not None and last.score is not None:
-            detail = f"{100 * last.score:.0f}%"
-        size = T.size_caption
-        command_w = max(_measure(c.label, bold=True, size=size)[0] for c in Command)
-        detail_w = max(_measure(s, size=size)[0] for s in ("keyboard", "gesture", "100%"))
-        dw, th = _measure(detail, size=size)
-        h = T.button_h
-        pad, gap = T.px(12), T.px(8)
-        w = pad + gap + command_w + gap + detail_w + pad
-        x, y = psim.GetCursorScreenPos()
-        dl = psim.GetWindowDrawList()
-        dl.AddRectFilled((x, y), (x + w, y + h), _u32(T.surface), h / 2)
-        ty = y + (h - th) / 2
-        dl.AddCircleFilled((x + pad, y + h / 2), T.px(3), _u32(T.accent if fresh else T.text_muted))
-        _draw_text(dl, (x + pad + gap, ty), command, T.text if fresh else T.text_dim, bold=True, size=size)
-        _draw_text(dl, (x + w - pad - dw, ty), detail, T.text_muted, size=size)
-        psim.Dummy((w, h))
 
     # ---------------------------------------------------------------- above the toolbar
     def _place_above(self, screen_w: float, bottom: float, width: float, height: float) -> None:
@@ -1457,6 +1557,9 @@ class Viewer:
             ps.show()
         finally:
             self.paced = False
+            self.studio.effects.stop()
+            self.studio.opening.close()
+            self.upload.close()
             self.set_hand_control(False)  # release the camera
 
     def render_to(self, path: Path, frames: int = 30, include_ui: bool = True) -> None:

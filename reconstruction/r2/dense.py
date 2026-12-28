@@ -520,7 +520,7 @@ def save_depths(folder, photos, depths):
         np.savez_compressed(path, depth=depth.astype(np.float32), K=photo.K)
 
 
-def densify(folder, settings=None):
+def densify(folder, settings=None, *, progress=None):
     """Replace ``point_cloud.npz`` with a dense cloud and keep the sparse one beside it.
 
     The folder is left as it was when stereo finds fewer points than the features did.
@@ -546,8 +546,16 @@ def densify(folder, settings=None):
         return refine(photos[i], others, coarse, settings)
 
     # NumPy and OpenCV release the interpreter lock, so threads are enough here.
-    with ThreadPoolExecutor(settings.workers) as pool:
-        depths = list(pool.map(depth_map, range(len(photos))))
+    def collect(fn, label):
+        results = []
+        with ThreadPoolExecutor(settings.workers) as pool:
+            for value in pool.map(fn, range(len(photos))):
+                results.append(value)
+                if progress:
+                    progress(f"3/4  {label}  {len(results)}/{len(photos)}")
+        return results
+
+    depths = collect(depth_map, "Depth maps")
     report["photos_with_depth"] = sum(bool(d.any()) for d in depths)
     report["depth_vs_features"] = sparse_check(photos, depths, sparse["points"])
     # A depth may be confirmed by any photo that used this one, or was used by it.
@@ -555,9 +563,10 @@ def densify(folder, settings=None):
         set(near) | {j for j, other in enumerate(links) if i in other}
         for i, near in enumerate(links)
     ]
-    with ThreadPoolExecutor(settings.workers) as pool:
-        confirm = lambda i: confirmed_points(i, photos, depths, checks[i], settings)
-        parts = list(pool.map(confirm, range(len(photos))))
+    def confirm(i):
+        return confirmed_points(i, photos, depths, checks[i], settings)
+
+    parts = collect(confirm, "Checking depth")
     report["confirmed_pixels"] = sum(len(p) for p, _, _ in parts)
     points, colors = merge([part[:2] for part in parts], settings.grid)
     keep = inside_silhouettes(points, photos, settings.min_silhouette)

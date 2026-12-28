@@ -5,11 +5,14 @@ from .inputs import load_pairs
 from .geometry import verify
 
 
-def build_graph(root, method, views, output, robust):
+def build_graph(root, method, views, output, robust, progress=None):
     edges, seeds, summary = [], [], []
     folder = output / "matches"
     folder.mkdir(exist_ok=True, parents=True)
-    for pair in load_pairs(root, method, views):
+    total = len(views) * (len(views) - 1) // 2
+    for count, pair in enumerate(load_pairs(root, method, views), 1):
+        if progress and (count == total or count % max(1, total // 100) == 0):
+            progress(f"2/4  Checking pairs  {count}/{total}")
         i, j = pair.ids
         result = verify(pair, views, robust)
         mask = result.mask

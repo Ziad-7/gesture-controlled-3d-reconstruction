@@ -104,10 +104,12 @@ def test_find_object_by_name_folder_or_job(tmp_path):
         find_object(infos, "nope")
 
 
-def test_unknown_object_is_a_command_line_error(tmp_path, capsys):
+def test_unknown_object_is_a_command_line_error(tmp_path, capsys, monkeypatch):
     pytest.importorskip("polyscope")
     from app.__main__ import main
 
+    # Keep saved uploads in the developer's working directory out of this fixture.
+    monkeypatch.chdir(tmp_path)
     (tmp_path / "ring").mkdir()
     (tmp_path / "ring" / "result.json").write_text(json.dumps({"object": "ring"}), encoding="utf-8")
     with pytest.raises(SystemExit) as stop:

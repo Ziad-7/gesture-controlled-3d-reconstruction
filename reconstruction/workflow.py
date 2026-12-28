@@ -7,7 +7,7 @@ from tempfile import mkdtemp
 import cv2
 import yaml
 
-from .r1.pipeline import run_pipeline
+from .r1.pipeline import match_upload, run_pipeline
 from .r2.dense import densify
 from .r2.run import run as reconstruct_points
 from .surface import Settings, run_object
@@ -29,7 +29,8 @@ DENSE_SURFACE = dict(
 )
 
 
-def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config=None, dense=True):
+def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config=None, dense=True,
+                on_progress=None, data_root=Path("data")):
     """Reconstruct a named dataset from the repository root. Return a JSON-ready summary.
 
     ``dense=False`` skips multi-view stereo and meshes the matched features only.
@@ -52,17 +53,21 @@ def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config
         stage("matching")
         settings = yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8"))
         settings.update(config or {})
-        dtu = Path("data/dtu") / name
-        source = dtu if dtu.is_dir() else Path("data/objects") / name
+        dtu = data_root / "dtu" / name
+        source = dtu if dtu.is_dir() else data_root / "objects" / name
         if not source.is_dir():
             raise FileNotFoundError(f"Missing photo folder: {source}")
-        run_pipeline(
-            str(source), str(job / "r1" / name), settings, is_dtu=source == dtu
-        )
+        upload = (source / "import.json").is_file()
+        if upload:
+            match_upload(source, job / "r1" / name, settings, on_progress)
+        else:
+            run_pipeline(
+                str(source), str(job / "r1" / name), settings, is_dtu=source == dtu
+            )
 
         stage("geometry")
         handoff = job / "objects"
-        report = reconstruct_points(name, handoff=handoff, results=job)
+        report = reconstruct_points(name, handoff=handoff, results=job, progress=on_progress, data_root=data_root)
         result["geometry"] = report
         if not report["exported"]:
             raise ValueError(
@@ -74,7 +79,7 @@ def reconstruct(name: str, *, output=Path("results/jobs"), on_stage=None, config
         surface_settings = Settings()
         if dense:
             stage("dense")
-            result["dense"] = densify(handoff / name)
+            result["dense"] = densify(handoff / name, progress=on_progress)
             if result["dense"]["used"]:
                 surface_settings = Settings(**DENSE_SURFACE)
 

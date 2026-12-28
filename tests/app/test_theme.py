@@ -42,3 +42,19 @@ def test_scale_option_accepts_the_range(text):
 def test_scale_option_rejects_the_rest(text):
     with pytest.raises(argparse.ArgumentTypeError):
         parse_scale(text)
+
+
+def test_theme_preference_round_trip(tmp_path, monkeypatch):
+    from app.theme import THEMES, preference_file, preferred_theme, remember_theme
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert preferred_theme() == THEME
+    for theme in THEMES.values():
+        remember_theme(theme.scaled(1.5))
+        assert preferred_theme() == theme
+    remember_theme(THEME)
+    assert preferred_theme() == THEME
+    preference_file().write_bytes(b"unknown")
+    assert preferred_theme() == THEME
+    preference_file().write_bytes(b"\xff")
+    assert preferred_theme() == THEME

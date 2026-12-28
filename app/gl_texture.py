@@ -1,4 +1,4 @@
-"""A small RGB texture that ImGui can draw, for the live camera preview.
+"""A small RGB or RGBA texture that ImGui can draw.
 
 Polyscope has no call for a 2D image inside an ImGui panel, so this uses the
 OpenGL 1.1 functions every driver exports. Call it only from the draw callback,
@@ -15,6 +15,7 @@ import numpy as np
 
 TEXTURE_2D, BINDING_2D = 0x0DE1, 0x8069
 RGB, RGB8, UNSIGNED_BYTE = 0x1907, 0x8051, 0x1401
+RGBA, RGBA8 = 0x1908, 0x8058
 MAG_FILTER, MIN_FILTER, WRAP_S, WRAP_T = 0x2800, 0x2801, 0x2802, 0x2803
 LINEAR, CLAMP_TO_EDGE = 0x2601, 0x812F
 UNPACK_ALIGNMENT = 0x0CF5
@@ -33,9 +34,12 @@ class Texture:
         self.shape: tuple[int, ...] | None = None
 
     def update(self, image: np.ndarray) -> int:
-        """Upload an H x W x 3 uint8 image and return the texture id."""
+        """Upload an RGB or transparent RGBA uint8 image and return the texture id."""
         gl = self.gl
         image = np.ascontiguousarray(image, dtype=np.uint8)
+        if image.ndim != 3 or image.shape[2] not in (3, 4):
+            raise ValueError("Expected RGB or RGBA pixels")
+        fmt, storage = (RGBA, RGBA8) if image.shape[2] == 4 else (RGB, RGB8)
         h, w = image.shape[:2]
         previous, alignment = ctypes.c_int(0), ctypes.c_int(4)
         gl.glGetIntegerv(BINDING_2D, ctypes.byref(previous))
@@ -55,10 +59,10 @@ class Texture:
                 (WRAP_T, CLAMP_TO_EDGE),
             ):
                 gl.glTexParameteri(TEXTURE_2D, key, value)
-            gl.glTexImage2D(TEXTURE_2D, 0, RGB8, w, h, 0, RGB, UNSIGNED_BYTE, data)
+            gl.glTexImage2D(TEXTURE_2D, 0, storage, w, h, 0, fmt, UNSIGNED_BYTE, data)
             self.shape = image.shape
         else:
-            gl.glTexSubImage2D(TEXTURE_2D, 0, 0, 0, w, h, RGB, UNSIGNED_BYTE, data)
+            gl.glTexSubImage2D(TEXTURE_2D, 0, 0, 0, w, h, fmt, UNSIGNED_BYTE, data)
         gl.glPixelStorei(UNPACK_ALIGNMENT, alignment.value)  # leave Polyscope's state as it was
         gl.glBindTexture(TEXTURE_2D, previous.value)
         return self.id

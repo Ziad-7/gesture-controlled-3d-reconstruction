@@ -1,9 +1,9 @@
 @echo off
-rem Opens the 3D viewer with hand control on. Extra arguments go to the viewer.
+rem Open the upload studio. Hand control is optional in the viewer.
 rem The first run installs what it needs into .venv-viewer (Python 3.12 or newer required).
 setlocal
 cd /d "%~dp0"
-set "CHECK=import sys, importlib.util as u; sys.exit(any(u.find_spec(m) is None for m in ('polyscope', 'mediapipe', 'cv2', 'scipy', 'trimesh', 'PIL')))"
+set "CHECK=import sys, importlib.util as u; sys.exit(any(u.find_spec(m) is None for m in ('polyscope', 'mediapipe', 'cv2', 'scipy', 'trimesh', 'PIL', 'filelock', 'tkinter')))"
 
 rem An environment you already set up is used as it is.
 set "PY=.venv\Scripts\python.exe"
@@ -29,11 +29,7 @@ copy /y requirements-lock.txt .venv-viewer\installed.txt >nul
 echo Installed.
 
 :run
-set "RESULTS=results\reconstruction\synthetic"
-if exist "results\models" set "RESULTS=results\models"
-if exist "results\jobs" set "RESULTS=results\jobs"
-if exist "results\jobs\accurate" set "RESULTS=results\jobs\accurate"
-"%PY%" -m app --gestures --results "%RESULTS%" %*
+"%PY%" -m app --results "results\models" %*
 if errorlevel 1 goto stopped
 exit /b 0
 

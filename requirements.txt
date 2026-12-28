@@ -9,6 +9,7 @@ trimesh>=4.0
 pytest>=7.0
 Pillow
 threadpoolctl
+filelock>=3.12
 
 # Interactive viewer (app/)
 polyscope>=2.6

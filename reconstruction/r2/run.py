@@ -20,6 +20,8 @@ def run(
     landmarks=None,
     results=Path("results"),
     accurate=True,
+    progress=None,
+    data_root=Path("data"),
 ):
     """Fit cameras and points for one object. Return the report.
 
@@ -32,9 +34,11 @@ def run(
     cv2.setRNGSeed(353)
     root = results / "r1" / name
     output = results / "r2" / name / method / ("ransac" if robust else "all_matches")
-    views = load_views(root, method)
-    edges, seeds, pairs = build_graph(root, method, views, output, robust)
+    views = load_views(root, method, data=data_root)
+    edges, seeds, pairs = build_graph(root, method, views, output, robust, progress=progress)
     (output / "pairs.json").write_text(json.dumps(pairs, indent=2))
+    if progress:
+        progress("2/4  Registering photos")
     poses, points, tracks = reconstruct(views, edges, seeds, robust)
     visible = observations(points, tracks, views, poses)
     if visible:
@@ -45,6 +49,8 @@ def run(
     lenses = sorted({v.lens for v in views.values() if v.lens})
     fitted = []
     for attempt in range(3 if accurate else 0):
+        if progress:
+            progress(f"2/4  Refining cameras  {attempt + 1}/3")
         if attempt:
             # Better cameras let more photos and matches fit. Existing poses stay.
             poses, points = grow(poses, tracks, views, robust)

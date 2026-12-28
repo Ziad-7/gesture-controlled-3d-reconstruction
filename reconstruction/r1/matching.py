@@ -81,8 +81,13 @@ def extract_matched_points(keypoints1, keypoints2, good_matches):
 
 
 def match_all_pairs(all_keypoints, all_descriptors, method, config):
+    return list(iter_matches(all_keypoints, all_descriptors, method, config))
+
+
+def iter_matches(all_keypoints, all_descriptors, method, config):
+    from itertools import combinations
+
     number_of_images = len(all_keypoints)
-    pairs = generate_pairs(number_of_images)
     matcher = create_matcher(method)
 
     if method == "SIFT":
@@ -90,11 +95,7 @@ def match_all_pairs(all_keypoints, all_descriptors, method, config):
     else:
         threshold = config["orb_ratio_threshold"]
 
-    all_results = []
-
-    for index in range(len(pairs)):
-        i = pairs[index][0]
-        j = pairs[index][1]
+    for i, j in combinations(range(number_of_images), 2):
 
         matches = match_descriptors(
             all_descriptors[i],
@@ -122,6 +123,4 @@ def match_all_pairs(all_keypoints, all_descriptors, method, config):
         result["good_count"] = len(good_matches)
         result["good_matches"] = good_matches
 
-        all_results.append(result)
-
-    return all_results
+        yield result

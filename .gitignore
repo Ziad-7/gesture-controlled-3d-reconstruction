@@ -66,4 +66,6 @@ data/objects/keyboard/masks/
 /personal/
 /data/reconstruction/tmp*/
 /results/jobs/
+/results/uploads/
+/data/objects/upload-*/
 /results/screenshots/

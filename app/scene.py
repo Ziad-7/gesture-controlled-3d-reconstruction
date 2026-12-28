@@ -13,10 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-import trimesh
-from scipy.spatial import cKDTree
 
-from reconstruction.surface.io import find_point_cloud, load_point_cloud
 
 _PLY_TYPES = {
     "char": "i1", "uchar": "u1", "int8": "i1", "uint8": "u1",
@@ -87,6 +84,24 @@ def group_flags(flags: list[dict]) -> list[list[int]]:
     return list(groups.values())
 
 
+def read_studio_mesh(path: Path) -> MeshData:
+    """Fast path for the bundled XYZ + RGBA triangle meshes, independent of trimesh startup."""
+    with path.open("rb") as stream:
+        header = []
+        for line in stream:
+            if line.strip() == b"end_header":
+                break
+            header.append(line.decode("ascii").strip())
+        counts = {s.split()[1]: int(s.split()[2]) for s in header if s.startswith("element ")}
+        if header[1] != "format binary_little_endian 1.0" or not header[-1].endswith("int vertex_indices"):
+            raise ValueError("Unexpected sample mesh")
+        vertices = np.fromfile(stream, dtype=[("xyz", "<3f4"), ("rgba", "4u1")], count=counts["vertex"])
+        raw = np.fromfile(stream, dtype=[("size", "u1"), ("idx", "<3i4")], count=counts["face"])
+    if len(vertices) != counts["vertex"] or len(raw) != counts["face"] or np.any(raw["size"] != 3):
+        raise ValueError(f"Invalid triangle mesh in {path}")
+    return MeshData(vertices["xyz"].astype(float), raw["idx"].copy(), vertices["rgba"][:, :3] / 255.0)
+
+
 def read_ply_vertices(path: Path) -> Cloud:
     """Read a vertex-only PLY with optional normals and colours.
 
@@ -130,6 +145,8 @@ def read_ply_vertices(path: Path) -> Cloud:
                 colors = np.stack([data["red"], data["green"], data["blue"]], axis=1) / 255.0
             return Cloud(pts, colors, normals)
 
+    import trimesh
+
     geom = trimesh.load(path, process=False)
     pts = np.asarray(geom.vertices, dtype=np.float64)
     vc = getattr(geom, "colors", None)
@@ -141,6 +158,8 @@ def load_mesh(folder: Path) -> MeshData | None:
     for name in ("mesh.ply", "mesh.glb", "mesh.obj"):
         path = folder / name
         if path.exists():
+            import trimesh
+
             mesh = trimesh.load(path, force="mesh", process=False)
             if len(mesh.faces) == 0:
                 return None
@@ -161,6 +180,8 @@ def load_texture(folder: Path, mesh: MeshData) -> None:
     path = folder / "mesh_textured.glb"
     if not path.exists():
         return
+    import trimesh
+
     textured = trimesh.load(path, force="mesh", process=False)
     uv = getattr(textured.visual, "uv", None)
     image = getattr(getattr(textured.visual, "material", None), "baseColorTexture", None)
@@ -182,6 +203,8 @@ def _json(path: Path, default):
 
 def load_raw(object_dir: Path) -> Cloud | None:
     """R2's cloud in any format R3 accepts (R2 itself exports ``point_cloud.npz``)."""
+    from reconstruction.surface.io import find_point_cloud, load_point_cloud
+
     try:
         path = find_point_cloud(object_dir)
     except FileNotFoundError:
@@ -193,8 +216,10 @@ def load_info(folder: Path) -> ObjectView:
     """Name, grade, metrics and flags only. Cheap enough for a list of every object."""
     folder = Path(folder)
     result = _json(folder / "result.json", {})
+    label = folder.parent / "label.txt"
     return ObjectView(
-        name=result.get("object", folder.name),
+        name=label.read_text(encoding="utf-8") if folder.name == "surface" and label.is_file()
+        else result.get("object", folder.name),
         folder=folder,
         status=result.get("status", "unknown"),
         grade=result.get("grade"),
@@ -237,10 +262,12 @@ def load_object(folder: Path, data_root: Path | None = None) -> ObjectView:
         load_texture(folder, obj.mesh)
     # A workflow job keeps its own R2 hand-off beside ``surface/``; prefer it over data_root.
     if folder.name == "surface":
-        obj.raw = load_raw(folder.parent / "objects" / obj.name)
+        obj.raw = load_raw(folder.parent / "objects" / obj.result.get("object", obj.name))
     if obj.raw is None and data_root is not None:
         obj.raw = load_raw(Path(data_root) / obj.name)
     if obj.mesh is not None and obj.cleaned is not None and obj.spacing:
+        from scipy.spatial import cKDTree
+
         dist, _ = cKDTree(obj.cleaned.points).query(obj.mesh.vertices)
         obj.mesh.support = dist / obj.spacing
     return obj
@@ -256,6 +283,8 @@ def heat_colors(values: np.ndarray, limit: float, stops) -> np.ndarray:
 
 def relief(mesh: MeshData, depth: float = 0.2) -> np.ndarray:
     """Per-vertex brightness in 1-depth..1 from a soft light above, so an unlit mesh still shows its shape."""
+    import trimesh
+
     normals = trimesh.Trimesh(mesh.vertices, mesh.faces, process=False).vertex_normals
     light = np.array([0.35, -0.6, 0.72])
     return 1.0 - depth * (0.5 - 0.5 * normals @ (light / np.linalg.norm(light)))

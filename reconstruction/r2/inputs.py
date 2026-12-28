@@ -79,6 +79,8 @@ def calibration(photo, info):
         crop = max(1, zoom) if lens.lower().startswith("samsung") else 1
         focal = equivalent * crop
     if not focal:
+        focal = info.get("fallback_focal_35mm")
+    if not focal:
         raise ValueError(
             f"{photo}: supply camera_matrix or focal_35mm in camera_info.json"
         )
@@ -91,6 +93,8 @@ def load_views(root, method, data=Path("data")):
     folder = data / "objects" / root.name
     config = data / "objects/camera_info.json"
     info = json.loads(config.read_text()).get(root.name, {}) if config.exists() else {}
+    if (folder / "import.json").is_file():
+        info = json.loads((folder / "import.json").read_text(encoding="utf-8"))
     dtu = data / "dtu" / root.name
     for row in json.loads((root / "images.json").read_text()):
         i = row["image_id"]

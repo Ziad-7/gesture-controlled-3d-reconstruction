@@ -2,11 +2,11 @@
 
 Examples::
 
-    python -m app                                        # synthetic results
+    python -m app                                        # upload studio and local library
     python -m app --results results/reconstruction/real --data data/reconstruction/real
     python -m app --gestures                             # control the view with your hand (webcam)
     python -m app --listen 5005                          # accept gesture commands over UDP
-    python -m app --object ring --layers mesh,flags --render docs/figures/viewer.png
+    python -m app --object figurine --layers mesh,flags --render docs/figures/viewer.png
 """
 
 from __future__ import annotations
@@ -16,10 +16,11 @@ from pathlib import Path
 
 from .commands import CommandBus, listen_udp
 from .gesture_control import parse_source
+from .photo_import import recover_imports, saved_models
 from .scene import discover
 from .theme import SCALE_RANGE
 
-DEFAULT_RESULTS = Path("results/reconstruction/synthetic")
+DEFAULT_RESULTS = Path("results/models")
 DEFAULT_DATA = Path("data/reconstruction/synthetic")
 
 
@@ -60,7 +61,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .polyscope_viewer import LAYERS, Viewer, set_scale  # imported late so --help works without a GPU
 
-    folders = discover(args.results)
+    recover_imports()
+    folders = list(dict.fromkeys([*saved_models(), *discover(args.results)]))
     bus = CommandBus(min_score=args.min_score)
     data = args.data if args.data and args.data.exists() else None
     set_scale(args.scale)
@@ -72,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         listen_udp(bus, args.listen)
         print(f"Listening for gesture commands on udp://127.0.0.1:{args.listen}")
     width, height = (int(v) for v in args.size.lower().split("x"))
-    viewer.init(width, height)
+    viewer.init(width, height, home=not any((args.object, args.view, args.layers, args.gestures, args.listen)))
     if args.layers:
         wanted = {s.strip() for s in args.layers.split(",")}
         unknown = wanted - {key for key, _ in LAYERS}
@@ -87,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
         viewer.render_to(args.render)
         print(f"Saved {args.render}")
     else:
+        if viewer.home:
+            viewer.studio.opening.begin()
         viewer.run()
     return 0
 
