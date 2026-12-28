@@ -1,21 +1,21 @@
 # DUST · Interactive presentation
 
-Open **Launch.cmd** on Windows or **index.html** in a graphics-accelerated Chrome or Edge browser. To present on another computer, copy this folder or extract the optional **DUST-Live.zip**. Keep the scripts and assets together. No server, network, camera permission or Python installation is needed to present. The optional live hand control on cue 39 asks for the webcam only when you start it.
+Open **Launch.cmd** on Windows or **index.html** in a graphics-accelerated Chrome or Edge browser. To present on another computer, copy this folder or extract the optional **DUST-Live.zip**. Keep the scripts and assets together. No server, network, camera permission or Python installation is needed to present. The optional live hand control on cue 35 asks for the webcam only when you start it.
 
-Use **F** for fullscreen and **Space** to start the opening with sound. Each of the 43 cues settles and waits for you. Move the pointer to reveal the controls. For a silent rehearsal, press **M** before starting. The stage fits a 16:9 screen and letterboxes other aspect ratios.
+Use **F** for fullscreen and **Space** to start the opening with sound. Each of the 38 cues settles and waits for you. Move the pointer to reveal the controls. For a silent rehearsal, press **M** before starting. The stage fits a 16:9 screen and letterboxes other aspect ratios.
 
 | Control | Action |
 | --- | --- |
 | Space, → or Page Down | Advance one cue |
 | ← or Page Up | Reverse one cue |
 | R | Replay the current animation |
-| C | Open the 15-chapter index. Click a chapter to jump to it |
+| C | Open the 14-chapter index. Click a chapter to jump to it |
 | Home or End | Opening or closing |
 | F or M | Toggle fullscreen or sound |
 | Drag or wheel | Orbit or zoom the 3D scenes |
 | 0 | Restore the camera and original window selection. Leave a lab, a camera or an enlarged photograph |
 | ↑ ↓ or drag | Move the slider on the current cue |
-| E | Open or close the lab on cues 15, 28, 36 and 37 |
+| E | Open or close the lab on cues 15, 28, 32 and 33 |
 
 ## Hands-on controls
 
@@ -31,19 +31,23 @@ These controls fade in with the dock when the pointer moves. Leave the mouse sti
 | 15 | **E** shows camera placement with and without RANSAC |
 | 16 | Move a point along the ray and watch it follow the epipolar line in view 32 |
 | 17 | Move the pixel in view 32 and see how far the 3D point shifts |
-| 20 | Click a camera to look through it, then fade the photograph to the projected landmarks |
+| 20 | Click a camera to look through it, then slide between the projected landmarks and the photograph |
 | 22, 23 | Sweep the depth plane. On cue 23 drag along the score curve |
-| 25, 26 | Change the truncation band, read single voxels and move the marching cubes surface |
+| 25 | Change the truncation band and read single voxels |
+| 26 | Move a surface through one cube. The corners change sign and the triangles follow |
 | 28 | Rebuild the house from points to texture. **E** shows the 36 cameras. Click one to compare its photograph with the model |
 | 29 | **T** removes the photo texture |
-| 31 | Click House, Rabbit, Blocks or Scissors, or press **1–4** |
-| 35 | Point at a landmark to name it |
-| 36 | **E** opens the confusion matrix |
-| 37 | **E** opens a hand in 3D, scored by the viewer's own rules. Drag to turn it |
-| 39 | **L** controls the rabbit with your own hand. Video stays in the browser and stops on the next cue |
-| 40 | Lengthen the zoom hold and count the remaining false triggers |
+| 31 | Point at a landmark to name it |
+| 32 | **E** opens the confusion matrix |
+| 33 | **E** opens a hand in 3D, scored by the viewer's own rules. Drag to turn it |
+| 35 | **L** controls the rabbit with your own hand. Video stays in the browser and stops on the next cue |
+| 36 | Lengthen the zoom hold and count the remaining false triggers |
 
 While looking through a camera, use **,** and **.** for the previous and next one.
+
+## Cues left out of the talk
+
+Five scenes are skipped: the DTU accuracy comparison, the missing crown, Why SIFT, digital zoom and the viewer screenshot. Nothing was deleted. To bring them back, remove their numbers from `skipped` at the top of story.js. The counter and chapter index update themselves.
 
 ## Moments to try during discussion
 
@@ -51,8 +55,8 @@ While looking through a camera, use **,** and **.** for the previous and next on
 - **13 · Where is camera two?** View 30 is fixed. The dashed frustum is a placeholder for view 32. Advance to extend the rays and test an estimate.
 - **14 · Which pose?** Use keys **1–4** to compare four estimates. Watch the second camera rotate and change position. Next advances to the supported pose. Replaying that cue repeats the comparison.
 - **29 · Gallery** shows seven models with registered views and cleaned point counts. Click one or press **1–7** to open details in place. Drag to rotate, scroll to zoom and press **0** to see them all again. **H** switches between textures and surface support. Warm colors indicate a greater distance to the nearest cleaned point.
-- **39 · Commands** lets you drive the rabbit with **1–5** or a click. The hand videos loop, with landmarks tracked in each frame. The original DUST viewer provides live webcam control.
-- **42 · The team**. Click a Meshy Pro preview or press **1–5**. Scroll to zoom. Click again or press **0** to return.
+- **35 · Commands** lets you drive the rabbit with **1–5** or a click. The hand videos loop, with landmarks tracked in each frame. The original DUST viewer provides live webcam control.
+- **37 · The team**. Click a Meshy Pro preview or press **1–5**. Scroll to zoom. Click again or press **0** to return.
 
 **Presenter.md** gives a spoken walkthrough, technical caveats and suggested handoffs. The optional, locally generated **Preview.mp4** is a shortened linear recording of the renderer, with a separate sound mix. The portable ZIP contains the live version and notes. The recording and development files stay outside the ZIP.
 
@@ -66,7 +70,7 @@ While looking through a camera, use **,** and **.** for the previous and next on
 - Each heatmap uses nearest cleaned-point distance in units of the object's point spacing. The independent DTU measurements come from the report. The skull comparison, timing of the false activation and viewer capture come from SUBMISSION/Report.pdf.
 - The five video loops come from personal/Hand_data. The app’s static recognizer measured the landmarks on the original footage at 30 fps. Each silent excerpt plays forward and back with a stabilized crop and a softened background. The response animation illustrates the command after the hold threshold. The separate failure timeline summarizes a different development clip. The five team images are Meshy Pro previews. The rotatable Meshy 6 Lite busts are available in the application. Three.js, Manrope and IBM Plex Mono are bundled with licenses.
 
-- The hands-on layer is in interact.js. The epipolar and pixel shift demonstrations are computed live from the fitted cameras. The RANSAC comparison uses the early camera stage reported in reconstruction/r2/RESULTS.md. The confusion matrix is gestures/gesture_v4_bundle/val_confusion.csv. Accuracy values come from the report. The cue 40 slider estimates the outcome from the displayed event times. It is not a new recording.
+- The hands-on layer is in interact.js. The epipolar and pixel shift demonstrations are computed live from the fitted cameras. The RANSAC comparison uses the early camera stage reported in reconstruction/r2/RESULTS.md. The confusion matrix is gestures/gesture_v4_bundle/val_confusion.csv. Accuracy values come from the report. The cue 36 slider estimates the outcome from the displayed event times. It is not a new recording.
 - rules.js is a browser copy of the pose rules, palm check and hold timer in gestures/static.py. Live control uses the project's hand_landmarker.task with MediaPipe Tasks, bundled in assets/livehand.js under the Apache 2.0 license.
 
 ## Developer files
@@ -81,6 +85,7 @@ No rebuild is required. To regenerate the data, use the repository's original in
 .venv\Scripts\python.exe -B DUST_Presentation\tools\museum.py
 .venv\Scripts\python.exe -B DUST_Presentation\tools\track_hands.py
 .venv\Scripts\python.exe -B DUST_Presentation\tools\clips.py
+.venv\Scripts\python.exe -B DUST_Presentation\tools\steady.py 0
 ```
 
 The scripts write to DUST_Presentation/work and DUST_Presentation/assets. For browser checks, make playwright-core available to Node, use local Chrome, and run tools/stress.cjs or tools/live.cjs for the full-speed forward pass. Run tools/explore.cjs to check the hands-on controls. The hand clip and preview generators require FFmpeg. The preview generator writes work/full.mp4. All work files are optional for presentation.

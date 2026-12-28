@@ -19,7 +19,8 @@ try{
  };
  await press('f');await page.waitForFunction('document.fullscreenElement!==null');
  await press('Space');await wait(0);
- for(let i=1;i<=42;i++){
+ const shown=await page.evaluate('shownCues');
+ for(const i of shown.slice(1)){
    await press(i%2?'ArrowRight':'Space');await wait(i);
    if(i===1)await shot('photos');
    if(i===11){await page.mouse.click(400,367);assert(await page.evaluate('pick!==good'))}
@@ -45,10 +46,10 @@ try{
  await press('c');await page.waitForTimeout(420);await shot('chapters');
  await press('3');await wait(4);await press('m');assert(await page.evaluate('!muted'));
  await press('ArrowRight');await page.waitForTimeout(214);await press('ArrowLeft');await wait(4);
- await press('f');assert(await page.evaluate('sfx.length>=42'));
+ await press('f');assert(await page.evaluate('sfx.length>=shownCues.length-1'));
  await page.evaluate('duration.fill(.13);muted=true');
  await press('End');await wait(42);
- for(let i=41;i>=0;i--){await press('ArrowLeft');await wait(i)}
+ for(const i of shown.slice(0,-1).reverse()){await press('ArrowLeft');await wait(i)}
  const chapters=await page.evaluate('stops');
  for(let i=chapters.length-1;i>=0;i--){await press('c');await page.locator('nav button').nth(i).click();await wait(chapters[i])}
  await page.setViewportSize({width:1366,height:768});await page.waitForTimeout(360);

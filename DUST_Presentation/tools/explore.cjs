@@ -21,6 +21,17 @@ try{
   await press('.');await page.waitForFunction('look.c!==plates[12]&&look.k===1');await press('0');await page.waitForFunction('look.k===0',null,{timeout:8000});assert.equal(await ev('step'),n);
  }
  for(const n of [14,35,36]){await cue(n);await press('e');await page.waitForFunction('lab.panel===1');await press('ArrowRight');await page.waitForFunction('!animation&&step==='+(n+1));assert.equal(await ev('lab.panel'),0)}
+ // The points on cue 20 fade as the photograph comes up.
+ await cue(19);await ev('openCamera(plates[12])');await page.waitForFunction('look.k===1',null,{timeout:8000});
+ const ghost=async v=>{await ev('put(sliders[19],'+v+')');await page.waitForTimeout(80);return ev('cloud.material.uniforms.ghost.value')};
+ assert(await ghost(0)>.5);assert(await ghost(.5)<.3);assert.equal(await ghost(1),0);
+ // Turning the hand half way round must report its back.
+ await cue(36);await press('e');await page.waitForFunction('lab.panel===1');assert(await ev('palmCos()')>.7);await ev('palm=[0,Math.PI]');assert(await ev('palmCos()')<-.7);
+ // Skipped cues: one move each way, and the counter has no gaps.
+ for(const [a,b] of await ev('bridges')){
+  await cue(a);await press('ArrowRight');assert.equal(await ev('step'),b);await page.waitForFunction('!animation&&p==='+b);await press('ArrowLeft');await page.waitForFunction('!animation&&p==='+a);
+  assert.equal(await ev('cueNumber('+b+')-cueNumber('+a+')'),1)
+ }
  await cue(28);await press('t');await page.waitForFunction('texMix===0');await cue(30);assert.equal(await ev('texMix'),1);
  await page.mouse.click(700,890);assert.equal(await ev('accPick'),1);await press('4');assert.equal(await ev('accPick'),3);
  assert.deepEqual(errors,[]);console.log('PASS');
