@@ -1,7 +1,12 @@
 'use strict';
-const chapters=['Opening','Image acquisition','Feature extraction','Feature matching','Camera geometry','Triangulation','Registration','Dense stereo','Surface & texture','Model gallery','Evaluation','Phone captures','Hand recognition','Gesture controls','The team'];
-const stops=[0,1,4,7,10,15,18,21,24,28,29,32,34,37,41],chapterFor=n=>stops.findLastIndex(x=>n>=x);
+// Cues left out of the talk. Their scenes are still here: empty this set to bring them back.
+const skipped=new Set([30,31,32,33,40]);
+const allChapters=['Opening','Image acquisition','Feature extraction','Feature matching','Camera geometry','Triangulation','Registration','Dense stereo','Surface & texture','Model gallery','Evaluation','Phone captures','Hand recognition','Gesture controls','The team'];
+const allStops=[0,1,4,7,10,15,18,21,24,28,29,32,34,37,41];
+const openCues=allStops.map((a,i)=>{for(let n=a;n<(allStops[i+1]??43);n++)if(!skipped.has(n))return n;return -1});
+const chapters=allChapters.filter((_,i)=>openCues[i]>=0),stops=openCues.filter(n=>n>=0),chapterFor=n=>stops.findLastIndex(x=>n>=x);
 const lastCue=42;
+const shownCues=Array.from({length:lastCue+1},(_,i)=>i).filter(n=>!skipped.has(n)),cueNumber=n=>shownCues.filter(k=>k<=n).length;
 const orange='#ff8545',white='#faf6ed',soft='#ccc6bc',amber='#ffc496',dark='#08090a';
 const key=scan.keys[scan.feature],good=scan.pairs.find(r=>r[0]===scan.feature),bad=scan.amb;
 let pick=good,hover=null;
@@ -46,7 +51,7 @@ function header(){
   txt('DUST',82,68,28,white,800,'left',4);
   line([213,55],[213,82],'#ffffff60',1);
   label(String(n+1).padStart(2,'0')+'   '+chapters[n].toUpperCase(),248,69,orange);
-  label(String(step+1).padStart(2,'0')+'  /  '+(lastCue+1),1837,69,soft,'right',18,1);
+  label(String(cueNumber(step)).padStart(2,'0')+'  /  '+shownCues.length,1837,69,soft,'right',18,1);
  })
 }
 const by=(a,b,tail=.32)=>S(a-.65,a,p)*(1-S(b,b+tail,p));

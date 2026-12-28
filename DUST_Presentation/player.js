@@ -30,6 +30,8 @@ function snapshot(){
  c.style.pointerEvents='none';$('#ink').after(c);overlay=c;
  c.animate([{opacity:1},{opacity:0}],{duration:650,easing:'ease-in-out',fill:'forwards'}).onfinish=()=>c.remove()
 }
+// Skipped cues collapse into one move from the cue before them to the cue after them.
+const bridges=shownCues.slice(1).map((b,i)=>[shownCues[i],b]).filter(([a,b])=>b-a>1);
 function go(n,replay=false){
  if(!ready)return;
  if(step!==13||replay)manualFit=fromFit=0;
@@ -42,24 +44,27 @@ function go(n,replay=false){
  if(n<11||n===11&&replay)pick=good;
  if(!replay&&n===12&&hover)pick=hover;
  hover=null;
- const jump=Math.abs(n-p)>1.02||replay||n===0&&p===0;
+ const bridge=!replay&&bridges.find(([a,b])=>n===b&&(p===a||p>b-1&&p<b)||n===a&&p>b-1&&p<=b);
+ if(bridge&&p===bridge[0])p=bridge[1]-1+1e-6;
+ const jump=!bridge&&(Math.abs(n-p)>1.02||replay||n===0&&p===0);
  if(jump){snapshot();p=n-1}
- const backwards=n<p;step=n;
+ const backwards=n<p,to=bridge&&n===bridge[0]?bridge[1]-1+1e-6:n;step=n;
  if(n===p){animation=null;cues=[];stopAudio();reset();return}
- let seconds=duration[backwards?n+1:n]||2;
+ let seconds=duration[backwards?(bridge?bridge[1]:n+1):n]||2;
  if(backwards)seconds*=.78;
- animation={from:p,at:performance.now(),duration:Math.max(.48,seconds*Math.min(1,Math.abs(n-p)))*1000};
+ animation={from:p,to,at:performance.now(),duration:Math.max(.48,seconds*Math.min(1,Math.abs(to-p)))*1000};
  stopAudio();play(backwards?'back':sounds[n],n===0?.72:.51,n===12?.7:1);
  cues=backwards?[]:({
   1:[[.48,'shutter',.2],[.63,'shutter',.22],[.75,'shutter',.23]],
   3:[[.52,'select',.27]],4:[[.53,'inspect',.24]],5:[[.67,'select',.28]],
   10:[[.68,'select',.26]],12:[[.72,'shutter',.33]],16:[[.68,'select',.45]],
   17:[[.43,'select',.28],[.56,'select',.22],[.68,'select',.18]],
-  20:[[.49,'team',.37]],14:[[.21,'select',.3],[.5,'select',.3],[.75,'finish',.4]],23:[[.52,'inspect',.35]],27:[[.4,'shutter',.32]],41:[[.62,'inspect',.24]]
+  20:[[.49,'team',.37]],14:[[.21,'select',.3],[.5,'select',.3],[.75,'finish',.4]],23:[[.52,'inspect',.35]],41:[[.62,'inspect',.24]]
  }[n]||[]);
 }
-function next(){go(started?step+1:0)}
-function back(){if(started)go(step-1)}
+const beside=d=>{let n=step+d;while(skipped.has(n))n+=d;return n};
+function next(){go(started?beside(1):0)}
+function back(){if(started)go(beside(-1))}
 function replay(){go(step,true)}
 function full(){(document.fullscreenElement?document.exitFullscreen():$('main').requestFullscreen()).catch(()=>message('USE F11 FOR FULLSCREEN'))}
 function toggle(show=menu.inert){
@@ -68,7 +73,7 @@ function toggle(show=menu.inert){
  if(show){wake();$('#close').focus()}else document.activeElement.blur();
 }
 chapters.forEach((s,i)=>{
- const b=document.createElement('button');b.innerHTML='<b>'+String(i+1).padStart(2,'0')+'</b>'+s+'<em>'+String(stops[i]+1).padStart(2,'0')+'</em>';
+ const b=document.createElement('button');b.innerHTML='<b>'+String(i+1).padStart(2,'0')+'</b>'+s+'<em>'+String(cueNumber(stops[i])).padStart(2,'0')+'</em>';
  b.onclick=()=>{toggle(false);go(stops[i],true)};$('nav').append(b)
 });
 function reset(){spin.x=spin.y=0;spin.z=1}
@@ -116,7 +121,7 @@ function tick(now){
  const delta=Math.min(.1,(now-last)/1000);last=now;elapsed+=delta;
  if(animation){
    const u=clamp((now-animation.at)/animation.duration);
-   p=mix(animation.from,step,ease(u));
+   p=mix(animation.from,animation.to,ease(u));
    const restore=Math.exp(-delta*7);spin.x*=restore;spin.y*=restore;spin.z=mix(1,spin.z,restore);
    while(cues.length&&u>=cues[0][0]){const [,id,gain]=cues.shift();play(id,gain)}
    if(u===1){p=step;animation=null;reset();if(step!==13)manualFit=fromFit=0}

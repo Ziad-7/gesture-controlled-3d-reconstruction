@@ -1,7 +1,7 @@
 'use strict';
 // Hands-on layer. Each settled cue may offer a slider, clickable objects or a lab panel.
 // Controls fade in with the dock, so an untouched cue looks exactly as it did without this file.
-const views36=views,handPoses={"fist":{"w":[[-0.138,0.807,-0.216],[-0.365,0.554,-0.278],[-0.466,0.28,-0.197],[-0.527,-0.05,-0.185],[-0.339,-0.227,-0.141],[-0.289,-0.064,0.075],[-0.295,-0.165,-0.14],[-0.327,-0.09,-0.258],[-0.307,0.093,-0.148],[-0.038,-0.057,0.09],[-0.065,-0.203,-0.28],[-0.22,0.034,-0.389],[-0.086,0.136,-0.06],[0.207,0.028,-0.04],[0.097,-0.119,-0.353],[-0.009,0.121,-0.432],[0.069,0.255,-0.235],[0.283,0.17,-0.18],[0.292,-0.021,-0.346],[0.166,0.081,-0.446],[0.176,0.247,-0.328]],"xy":[[191,383],[127,334],[91,271],[94,210],[135,195],[161,217],[147,176],[135,227],[144,252],[196,224],[182,180],[166,249],[178,266],[235,232],[225,185],[202,251],[210,275],[275,253],[265,205],[239,251],[240,276]]},"ok":{"w":[[-0.087,0.955,-0.021],[0.21,0.738,0.046],[0.449,0.52,0.061],[0.68,0.291,0.089],[0.816,0.029,0.122],[0.222,-0.01,0.134],[0.42,-0.138,0.001],[0.588,-0.131,-0.08],[0.728,0.034,-0.315],[-0.005,-0.062,0.065],[0.103,-0.423,-0.042],[0.253,-0.557,-0.213],[0.465,-0.63,-0.391],[-0.164,-0.01,-0.094],[-0.236,-0.39,-0.157],[-0.168,-0.616,-0.276],[-0.074,-0.78,-0.457],[-0.295,0.104,-0.203],[-0.459,-0.097,-0.226],[-0.576,-0.318,-0.239],[-0.607,-0.478,-0.328]],"xy":[[270,422],[321,385],[362,338],[400,306],[421,270],[304,263],[348,225],[385,233],[415,252],[276,250],[288,183],[325,156],[359,144],[250,254],[228,183],[238,138],[252,107],[230,276],[184,236],[160,203],[146,172]]},"open_palm":{"w":[[0.031,0.972,-0.06],[0.314,0.732,-0.16],[0.516,0.464,-0.262],[0.628,0.153,-0.303],[0.722,-0.116,-0.251],[0.267,-0.029,0.02],[0.303,-0.322,-0.073],[0.305,-0.539,-0.154],[0.254,-0.667,-0.451],[0.017,-0.059,0.071],[0.041,-0.454,-0.022],[0.037,-0.692,-0.214],[0.075,-0.87,-0.433],[-0.193,-0.006,-0.009],[-0.196,-0.35,-0.123],[-0.194,-0.538,-0.294],[-0.15,-0.715,-0.482],[-0.37,0.146,-0.098],[-0.407,-0.083,-0.144],[-0.433,-0.268,-0.271],[-0.442,-0.434,-0.391]],"xy":[[266,395],[320,360],[346,303],[362,257],[380,225],[300,234],[306,175],[307,142],[304,111],[266,229],[267,162],[268,122],[264,90],[234,239],[226,178],[225,142],[224,109],[204,262],[189,220],[182,193],[177,168]]},"three2":{"w":[[-0.05,0.84,0.439],[0.185,0.608,0.212],[0.413,0.325,0.121],[0.621,0.114,0.08],[0.885,-0.08,0.088],[0.216,-0.088,0.015],[0.332,-0.318,-0.008],[0.472,-0.539,0.04],[0.524,-0.79,-0.06],[0.019,-0.067,0.039],[-0.078,-0.363,-0.09],[-0.157,-0.612,-0.247],[-0.165,-0.891,-0.315],[-0.147,0.03,-0.004],[-0.193,-0.014,-0.312],[-0.106,0.208,-0.442],[0.038,0.376,-0.411],[-0.327,0.209,-0.034],[-0.334,0.152,-0.207],[-0.214,0.227,-0.324],[-0.064,0.36,-0.257]],"xy":[[160,367],[190,339],[218,292],[249,264],[281,253],[192,253],[214,204],[230,172],[239,147],[163,256],[147,201],[137,164],[125,133],[139,271],[127,257],[146,286],[163,306],[120,293],[114,279],[132,296],[150,311]]},"three":{"w":[[-0.017,1.01,0.218],[0.2,0.816,0.036],[0.212,0.552,-0.212],[0.017,0.254,-0.435],[-0.273,0.128,-0.395],[0.238,-0.055,-0.047],[0.32,-0.392,-0.154],[0.354,-0.641,-0.159],[0.342,-0.891,-0.268],[0.036,-0.074,0.034],[0.05,-0.518,-0.0],[0.038,-0.772,-0.029],[0.046,-1.035,-0.116],[-0.165,-0.004,0.025],[-0.19,-0.345,-0.074],[-0.215,-0.598,-0.202],[-0.201,-0.85,-0.316],[-0.342,0.211,0.025],[-0.271,0.06,-0.098],[-0.175,0.129,-0.201],[-0.139,0.308,-0.242]],"xy":[[268,440],[312,400],[318,344],[266,305],[216,291],[311,247],[324,165],[327,114],[332,69],[269,246],[269,155],[268,101],[270,57],[233,264],[221,183],[215,131],[212,78],[200,305],[204,262],[220,285],[229,318]]}};
+const views36=views,handPoses={"fist":{"side":"Left","w":[[-0.138,0.807,-0.216],[-0.365,0.554,-0.278],[-0.466,0.28,-0.197],[-0.527,-0.05,-0.185],[-0.339,-0.227,-0.141],[-0.289,-0.064,0.075],[-0.295,-0.165,-0.14],[-0.327,-0.09,-0.258],[-0.307,0.093,-0.148],[-0.038,-0.057,0.09],[-0.065,-0.203,-0.28],[-0.22,0.034,-0.389],[-0.086,0.136,-0.06],[0.207,0.028,-0.04],[0.097,-0.119,-0.353],[-0.009,0.121,-0.432],[0.069,0.255,-0.235],[0.283,0.17,-0.18],[0.292,-0.021,-0.346],[0.166,0.081,-0.446],[0.176,0.247,-0.328]],"xy":[[191,383],[127,334],[91,271],[94,210],[135,195],[161,217],[147,176],[135,227],[144,252],[196,224],[182,180],[166,249],[178,266],[235,232],[225,185],[202,251],[210,275],[275,253],[265,205],[239,251],[240,276]]},"ok":{"side":"Right","w":[[-0.087,0.955,-0.021],[0.21,0.738,0.046],[0.449,0.52,0.061],[0.68,0.291,0.089],[0.816,0.029,0.122],[0.222,-0.01,0.134],[0.42,-0.138,0.001],[0.588,-0.131,-0.08],[0.728,0.034,-0.315],[-0.005,-0.062,0.065],[0.103,-0.423,-0.042],[0.253,-0.557,-0.213],[0.465,-0.63,-0.391],[-0.164,-0.01,-0.094],[-0.236,-0.39,-0.157],[-0.168,-0.616,-0.276],[-0.074,-0.78,-0.457],[-0.295,0.104,-0.203],[-0.459,-0.097,-0.226],[-0.576,-0.318,-0.239],[-0.607,-0.478,-0.328]],"xy":[[270,422],[321,385],[362,338],[400,306],[421,270],[304,263],[348,225],[385,233],[415,252],[276,250],[288,183],[325,156],[359,144],[250,254],[228,183],[238,138],[252,107],[230,276],[184,236],[160,203],[146,172]]},"open_palm":{"side":"Right","w":[[0.031,0.972,-0.06],[0.314,0.732,-0.16],[0.516,0.464,-0.262],[0.628,0.153,-0.303],[0.722,-0.116,-0.251],[0.267,-0.029,0.02],[0.303,-0.322,-0.073],[0.305,-0.539,-0.154],[0.254,-0.667,-0.451],[0.017,-0.059,0.071],[0.041,-0.454,-0.022],[0.037,-0.692,-0.214],[0.075,-0.87,-0.433],[-0.193,-0.006,-0.009],[-0.196,-0.35,-0.123],[-0.194,-0.538,-0.294],[-0.15,-0.715,-0.482],[-0.37,0.146,-0.098],[-0.407,-0.083,-0.144],[-0.433,-0.268,-0.271],[-0.442,-0.434,-0.391]],"xy":[[266,395],[320,360],[346,303],[362,257],[380,225],[300,234],[306,175],[307,142],[304,111],[266,229],[267,162],[268,122],[264,90],[234,239],[226,178],[225,142],[224,109],[204,262],[189,220],[182,193],[177,168]]},"three2":{"side":"Right","w":[[-0.05,0.84,0.439],[0.185,0.608,0.212],[0.413,0.325,0.121],[0.621,0.114,0.08],[0.885,-0.08,0.088],[0.216,-0.088,0.015],[0.332,-0.318,-0.008],[0.472,-0.539,0.04],[0.524,-0.79,-0.06],[0.019,-0.067,0.039],[-0.078,-0.363,-0.09],[-0.157,-0.612,-0.247],[-0.165,-0.891,-0.315],[-0.147,0.03,-0.004],[-0.193,-0.014,-0.312],[-0.106,0.208,-0.442],[0.038,0.376,-0.411],[-0.327,0.209,-0.034],[-0.334,0.152,-0.207],[-0.214,0.227,-0.324],[-0.064,0.36,-0.257]],"xy":[[160,367],[190,339],[218,292],[249,264],[281,253],[192,253],[214,204],[230,172],[239,147],[163,256],[147,201],[137,164],[125,133],[139,271],[127,257],[146,286],[163,306],[120,293],[114,279],[132,296],[150,311]]},"three":{"side":"Right","w":[[-0.017,1.01,0.218],[0.2,0.816,0.036],[0.212,0.552,-0.212],[0.017,0.254,-0.435],[-0.273,0.128,-0.395],[0.238,-0.055,-0.047],[0.32,-0.392,-0.154],[0.354,-0.641,-0.159],[0.342,-0.891,-0.268],[0.036,-0.074,0.034],[0.05,-0.518,-0.0],[0.038,-0.772,-0.029],[0.046,-1.035,-0.116],[-0.165,-0.004,0.025],[-0.19,-0.345,-0.074],[-0.215,-0.598,-0.202],[-0.201,-0.85,-0.316],[-0.342,0.211,0.025],[-0.271,0.06,-0.098],[-0.175,0.129,-0.201],[-0.139,0.308,-0.242]],"xy":[[268,440],[312,400],[318,344],[266,305],[216,291],[311,247],[324,165],[327,114],[332,69],[269,246],[269,155],[268,101],[270,57],[233,264],[221,183],[215,131],[212,78],[200,305],[204,262],[220,285],[229,318]]}};
 const lab={show:0,value:{},grab:null,panel:0,panelGoal:0,at:null,used:false,last:0,hits:[]};
 const look={k:0,goal:0,c:null,pos:null,quat:null};   // looking through one camera
 const rig={k:0,goal:0};                               // the 36 cameras around the textured house
@@ -18,11 +18,11 @@ const sliders={
  13:{x:101,y:1012,w:515,label:'',min:0,max:3,step:.01,def:0,ends:[],fmt:()=>'',get:()=>fitAt(),set:v=>{manualFit=fromFit=v},drop:()=>{fromFit=manualFit;manualFit=Math.round(manualFit);fitTime=time;play('turn',.4)},stop:1},
  15:{x:98,y:760,w:500,label:'DEPTH ALONG THE RAY',min:.6,max:1.5,step:.005,def:1,ends:['NEARER','FARTHER'],fmt:v=>v===1?'MATCH':(v>1?'+':'−')+Math.abs(100*(v-1)).toFixed(0)+'%'},
  16:{x:98,y:845,w:500,label:'MOVE THE PIXEL IN VIEW 32',min:-30,max:30,step:.5,def:0,ends:['30 PX LEFT','30 PX RIGHT'],fmt:v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+' PX'},
- 19:{x:610,y:975,w:700,label:'',min:0,max:1,step:.01,def:.8,ends:['3D POINTS','PHOTOGRAPH'],fmt:()=>'',when:()=>look.goal},
+ 19:{x:610,y:975,w:700,label:'',min:0,max:1,step:.01,def:.55,ends:['3D POINTS','PHOTOGRAPH'],fmt:()=>'',when:()=>look.goal},
  21:{x:103,y:670,w:504,min:0,max:95,step:1,def:95,strip:1},
  22:{x:97,y:815,w:655,min:0,max:95,step:1,def:42,strip:1,tall:88},
  24:{x:101,y:985,w:560,label:'TRUNCATION',min:30,max:180,step:1,def:92,ends:['NARROW BAND','WIDE BAND'],fmt:v=>(v/38).toFixed(1)+' VOXELS'},
- 25:{x:140,y:770,w:350,label:'SURFACE LEVEL',min:-.3,max:.26,step:.01,def:0,ends:['DOWN','UP'],fmt:v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)},
+ 25:{x:112,y:812,w:406,label:'MOVE THE SURFACE THROUGH THE CUBE',min:-.8,max:.8,step:.01,def:0,ends:['BELOW','ABOVE'],fmt:()=>''},
  27:{x:99,y:700,w:500,label:'REBUILD THE HOUSE',min:0,max:2,step:.01,def:2,ends:['POINTS','TEXTURE'],mid:'SURFACE',fmt:()=>'',when:()=>!rig.goal,ease:1},
  39:{x:238,y:785,w:560,label:'IF ZOOM WAITED LONGER',min:.28,max:.8,step:.01,def:.28,ends:['0.28 S AS TESTED','0.80 S'],fmt:v=>v.toFixed(2)+' s'}
 };
@@ -44,7 +44,7 @@ const onSlider=(s,x,y)=>usable(s)&&x>s.x-24&&x<s.x+s.w+24&&Math.abs(y-s.y)<(s.ta
 const keyHidden=s=>step===4&&!animation&&s<val(4)-.001&&val(4)>2;
 const matchHidden=r=>step===9&&!animation&&r[5]/r[6]>=val(9)&&val(9)<.75;
 const truncation=()=>step===24&&!animation?val(24):92;
-const isoShift=()=>step===25&&!animation?val(25):0;
+const cubeActive=()=>step===25&&!animation&&25 in lab.value&&!quiet();
 const viewing=()=>look.k>0||rig.k>0;
 const textFade=()=>1-Math.max(look.k,step===27?rig.k:0);
 const build=()=>step===27&&!animation?val(27):2;
@@ -62,7 +62,7 @@ function fly(to,k){
 }
 const baseCamera=camera;
 camera=function(...a){
- baseCamera(...a);if(quiet()||!viewing())return;
+ baseCamera(...a);cloudPx.value=fx.px.value;if(quiet()||!viewing())return;
  if(rig.k>0){
   const q=new T.Quaternion().setFromEuler(new T.Euler(.34+spin.x+.02*Math.sin(time*.32),-.27+.05*Math.sin(time*.31)+spin.y,-.07,'XYZ')),t=V(1.1,.55,2.3).applyQuaternion(q).negate();t.z-=13.4/spin.z;
   fly({q,e:t.negate().applyQuaternion(q.clone().invert()),s:[1130,540]},ease(rig.k))
@@ -72,7 +72,9 @@ camera=function(...a){
  for(const m of [cloud,figure,dense]){m.position.copy(basis.position);m.quaternion.copy(basis.quaternion)}
  if(look.k>0){
   const c=look.c,d=c===A||c===B?planeSize():c===third&&step===19?1.63:.68,s=step===27?lookMix:sliders[19];
-  if(step===19)cloud.material.uniforms.ghost.value=mix(.13,.95,ease(look.k));
+  if(step===19){ // the points give way as the photograph comes up
+   const v=read(s);cloud.material.uniforms.ghost.value=mix(.13,.62*Math.pow(1-v,1.35),ease(look.k));cloudPx.value=fx.px.value*mix(1,.55,ease(look.k))
+  }
   basePlate(c,plane(c,d),S(0,.3,look.k)*mix(1,read(s),S(.8,1,look.k)),-.1,-.1,1,.5*(1-look.k));c.obj.renderOrder=50
  }
 };
@@ -86,7 +88,7 @@ plate=function(c,xy,opacity,...rest){
  }
  basePlate(c,xy,opacity,...rest)
 };
-cloud.renderOrder=2;
+const cloudPx=cloud.material.uniforms.px={value:1};
 // The small photographs become sharp ones when a camera is opened.
 function sharpen(c){
  if(c.sharp||c===A||c===B)return;c.sharp=true;
@@ -113,7 +115,7 @@ function photoUnder(x,y){if(!settled(1)||front.goal)return null;return plates.fi
 /* reset, called by go() and resetAction() callers */
 const labDirty=()=>lab.used||look.k>0||rig.k>0||front.k>0||lab.panel>0||texMix!==1||accPick!==3;
 function resetLab(){
- lab.value={};lab.used=false;lab.grab=null;lab.panel=lab.panelGoal=0;look.k=look.goal=0;rig.k=rig.goal=0;front.k=front.goal=0;texMix=texGoal=1;accPick=3;noRansac=1;lab.ransacOff=false;cell=[5,2];pose3=0;palm=[0,0];cloud.renderOrder=2;
+ lab.value={};lab.used=false;lab.grab=null;lab.panel=lab.panelGoal=0;look.k=look.goal=0;rig.k=rig.goal=0;front.k=front.goal=0;texMix=texGoal=1;accPick=3;noRansac=1;lab.ransacOff=false;cell=[5,2];pose3=0;palm=[0,0];cloud.renderOrder=2;cubeTilt=.36;
  if(live)stopLive()
 }
 
@@ -162,7 +164,7 @@ gl.domElement.addEventListener('pointerdown',e=>{
 addEventListener('pointermove',e=>{
  if(quiet())return;mouse=where(e);
  if(lab.grab){const s=lab.grab;put(s,mix(s.min,s.max,(mouse[0]-s.x)/s.w))}
- else if(lab.panelGoal&&lab.at&&step===36){palm=[clamp(lab.at[2]+(mouse[1]-lab.at[1])*.008,-1.5,1.5),lab.at[3]+(mouse[0]-lab.at[0])*.008]}
+ else if(lab.panelGoal&&lab.at&&step===36){palm=[clamp(lab.at[2]+(mouse[1]-lab.at[1])*.008,-1.2,1.2),lab.at[3]+(mouse[0]-lab.at[0])*.008]}
  if(!animation&&menu.inert&&(hitAt(...mouse)||onSlider(slider(),...mouse)||nearestCamera(...mouse)||photoUnder(...mouse)))gl.domElement.style.cursor='pointer'
 });
 addEventListener('pointerup',e=>{
@@ -239,6 +241,27 @@ function loupe(v){
   dot(...q,R,'#000000a0',true,7);dot(...q,R,orange,true,2.4);dot(...q,9,orange,true,2)
  }))
 }
+/* one marching cubes cell: a tilted surface moves through it and the triangles follow */
+let cubeTilt=.36; // leans forward when used, so the surface is never seen edge-on
+function cubeLab(){
+ const level=val(25),turn=new T.Euler(cubeTilt=mix(cubeTilt,.78,.09),time*.26,0),place=(x,y,z)=>{const v=V(x*85,y*85,z*85).applyEuler(turn);return [315+v.x,565+v.y,v.z]};
+ // Height of the surface above the cell centre. The tilt and level match the original drawing at rest.
+ const gap=(x,y,z)=>-.04-level*2+.37*x+.05*z-y;      // positive in front of the surface, negative behind it
+ const at8=i=>[i&1?1:-1,i&2?1:-1,i&4?1:-1],f=[...Array(8).keys()].map(i=>gap(...at8(i))),hits=[];
+ for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit)){
+  const a=at8(i),b=at8(i+bit);line(place(...a),place(...b),'#ffcb9699',1.8);
+  if(f[i]*f[i+bit]<0)hits.push(lerp(a,b,f[i]/(f[i]-f[i+bit])))
+ }
+ if(hits.length>2){
+  const m=hits.reduce((a,b)=>a.map((v,i)=>v+b[i]/hits.length),[0,0,0]),n=V(.37,-1,.05).normalize(),u=V(1,0,0).cross(n).normalize(),w=n.clone().cross(u);
+  hits.sort((a,b)=>{const g=q=>{const d=V(q[0]-m[0],q[1]-m[1],q[2]-m[2]);return Math.atan2(d.dot(w),d.dot(u))};return g(a)-g(b)});
+  const q=hits.map(h=>place(...h));poly(q,'#ff843786',amber,2);for(let i=2;i<q.length-1;i++)line(q[0],q[i],white,2);q.forEach(h=>dot(h[0],h[1],4.5,white))
+ }
+ const front=f.filter(v=>v>0).length,cuts=hits.length;
+ f.forEach((v,i)=>{const [x,y]=place(...at8(i));dot(x,y,7,v>0?orange:'#83acd8')});
+ label(front+' IN FRONT',112,372,orange,'left',17,1);label(8-front+' BEHIND',518,372,'#a9cfee','right',17,1);
+ label(cuts>2?cuts+' EDGES CROSSED    /    '+(cuts-2)+(cuts===3?' TRIANGLE':' TRIANGLES'):'NO SIGN CHANGE    /    NO TRIANGLES',315,905,cuts>2?white:soft,'center',17,1)
+}
 /* lab panels */
 const sets=[['Keyboard',11,11],['Dancer',65,49],['House',36,36]];
 function ransacPanel(){
@@ -268,17 +291,43 @@ function matrixPanel(){
  label('POINT AT A CELL',98,940,amber,'left',16,1.6)
 }
 const poseKeys=['open_palm','fist','ok','three2','three'];
+function drawSolidHand(q,pts,side,ok,cos){
+ const palmSide=cos>0,skin=palmSide?'#bd7d57':'#586a7d',rim=palmSide?'#7a4a30':'#364452',glint=palmSide?'#dca67f66':'#8195aa66',wide=[0,62,58,52,48,58,52,48,44,60,54,50,46,58,52,48,44,52,46,42,38];
+ const parts=[];for(const ch of [[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]])for(let j=1;j<4;j++)parts.push([(q[ch[j-1]][2]+q[ch[j]][2])/2,ch[j-1],ch[j]]);
+ const z=(q[0][2]+q[5][2]+q[17][2])/3;parts.push([z,-1]);parts.sort((a,b)=>b[0]-a[0]);
+ const axis=V(...pts[5]).sub(V(...pts[17])).normalize(),vec=(a,b)=>V(...pts[b]).sub(V(...pts[a])).normalize();
+ // Back of a finger: across the hand axis and the bone, on the side away from the palm.
+ const out=V(...pts[5]).sub(V(...pts[0])).cross(V(...pts[17]).sub(V(...pts[0]))).normalize().multiplyScalar(side),sign=Math.sign(axis.clone().cross(vec(0,9)).dot(out))||1;
+ const bone=(a,b,w,c)=>line(q[a],q[b],c,w*(q[a][3]+q[b][3])/2);
+ for(const [,a,b] of parts){
+  if(a<0){
+   for(const [grow,c] of [[64,rim],[56,skin]]){ctx.lineJoin='round';poly([0,1,5,9,13,17].map(i=>q[i]),c,c,grow*q[0][3])}
+   if(palmSide){ // creases
+    ctx.strokeStyle='#8d583a';ctx.lineWidth=4;const m=(i,j,t)=>lerp(q[i],q[j],t),curve=(u,v,w)=>{ctx.beginPath();ctx.moveTo(u[0],u[1]);ctx.quadraticCurveTo(v[0],v[1],w[0],w[1]);ctx.stroke()};
+    curve(m(17,0,.18),m(9,0,.36),m(5,9,.55));curve(m(5,0,.16),m(9,0,.42),m(17,0,.5));curve(m(5,1,.3),m(9,0,.55),m(0,9,.12))
+   }else for(const i of [5,9,13,17]){dot(q[i][0],q[i][1],17*q[i][3],'#7f93a8');line(q[i],lerp(q[i],q[0],.62),'#73879b',5)} // knuckles and tendons
+   continue
+  }
+  const w=(wide[a]+wide[b])/2*.9;ctx.lineCap='butt';bone(a,b,w+8,rim);ctx.lineCap='round';if(b%4===0)dot(q[b][0],q[b][1],(w+8)*q[b][3]/2,rim);bone(a,b,w,skin);bone(a,b,w*.42,glint);
+  const d=vec(a,b),back=axis.clone().cross(d).multiplyScalar(sign).normalize();
+  if(b>4&&b%4===0&&back.z<-.12){ // a nail, only when this fingertip shows its back
+   const v=lerp(q[a],q[b],1.02),t=Math.atan2(q[b][1]-q[a][1],q[b][0]-q[a][0]);ctx.save();ctx.translate(v[0],v[1]);ctx.rotate(t);ctx.beginPath();ctx.ellipse(0,0,15*q[b][3],Math.max(2,12*-back.z)*q[b][3],0,0,2*PI);ctx.fillStyle='#f1ddcd';ctx.fill();ctx.restore()
+  }
+ }
+ ctx.save();ctx.globalAlpha*=.9;for(const ch of [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]])for(let j=1;j<ch.length;j++)line(q[ch[j-1]],q[ch[j]],amber,2.6);q.forEach(v=>{dot(v[0],v[1],6.5*v[3],orange);dot(v[0],v[1],3.2*v[3],white)});ctx.restore();
+ label(palmSide?'PALM SIDE':'BACK OF THE HAND',1290,918,palmSide?amber:'#a9cfee','center',19,2)
+}
+const palmCos=()=>{const h=handPoses[poseKeys[pose3]],e=new T.Euler(palm[0],-palm[1],0,'XYZ');return poseRules.facing(h.w.map(q=>V(...q).applyEuler(e).toArray()))*(h.side==='Left'?1:-1)};
 function palmPanel(){
- const src=handPoses[poseKeys[pose3]],e=new T.Euler(palm[0],palm[1],0,'XYZ'),pts=src.w.map(q=>V(...q).applyEuler(e).toArray());
- const side=poseRules.facing(src.w)>0?1:-1,cos=poseRules.facing(pts)*side,deg=Math.acos(clamp(cos,-1,1))*180/PI,ok=cos>=.7;
+ const src=handPoses[poseKeys[pose3]],e=new T.Euler(palm[0],-palm[1],0,'XYZ'),pts=src.w.map(q=>V(...q).applyEuler(e).toArray());
+ const side=src.side==='Left'?1:-1,cos=palmCos(),deg=Math.acos(clamp(cos,-1,1))*180/PI,ok=cos>=.7;
  const [,,scores]=poseRules.classify(pts,Math.abs(palm[0])+Math.abs(palm[1])<.02?src.xy:null);
  label('MEASURED LANDMARKS    /    THE VIEWER’S OWN RULES',97,196,orange);showText('Turn the hand',94,284,76);
  lines(['Finger reach is measured in 3D, relative to','palm size, so turning the hand does not','change its pose score. The palm check','does change.'],98,376,28);
- const cx=1290,cy=520,mid=pts[9].map((v,i)=>(v+pts[0][i])/2),scale=330/V(...src.w[9]).sub(V(...src.w[0])).length();
- const q=pts.map(v=>[cx+(v[0]-mid[0])*scale,cy+(v[1]-mid[1])*scale+30,v[2]]);
- dot(cx,cy,372,'#ffffff12',true,2);poly([q[0],q[5],q[17]],ok?'#ff873238':'#5f8db438',ok?amber:'#8fb7d8',2);
- for(const ch of [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]])for(let j=1;j<ch.length;j++)line(q[ch[j-1]],q[ch[j]],amber,4);
- [...q.keys()].sort((a,b)=>q[b][2]-q[a][2]).forEach(i=>{const r=8-clamp(q[i][2]*8,-3,3);glow(q[i][0],q[i][1],26,'#ff6e22',.7);dot(q[i][0],q[i][1],r,orange);dot(q[i][0],q[i][1],r*.5,white)});
+ const cx=1290,cy=520,mid=pts[9].map((v,i)=>(v+pts[0][i])/2),scale=292/V(...src.w[9]).sub(V(...src.w[0])).length();
+ // Perspective and a solid skin make it clear which side is towards the camera.
+ const q=pts.map(v=>{const x=(v[0]-mid[0])*scale,y=(v[1]-mid[1])*scale,z=(v[2]-mid[2])*scale,k=1350/(1350+z);return [cx+x*k,cy+y*k+62,z,k]});
+ drawSolidHand(q,pts,side,ok,cos);
  label('PALM ANGLE',98,585,soft);showText(deg.toFixed(0)+'°',95,650,66);label(ok?'FACES THE CAMERA':'ZOOM BLOCKED',300,652,ok?amber:'#a9cfee','left',19);
  poseKeys.forEach((k,j)=>{const y=742+j*40,v=scores[k]||0;label((j+1)+'  '+hands[j].toUpperCase(),98,y,j===pose3?orange:soft,'left',16,1);line([300,y],[640,y],'#ffffff28',5);if(v>.01)line([300,y],[300+340*v,y],v>=.65?orange:'#8fb7d8',5);lab.hits.push([90,y-18,560,36,()=>{pose3=j;play('select',.33)}])});
  line([521,722],[521,922],'#ffffff66',1.4,[4,6]);label('0.65',521,944,soft,'center',14,.5);

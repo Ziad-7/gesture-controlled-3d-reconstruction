@@ -140,10 +140,6 @@ function recover(t){
  }
  const depthIndex=Math.round(95*S(20.04,20.91,p)*(1-match)+42*match);
  const proj=optics.depth[depthPick(depthIndex)],surface=plane(A,proj);
- if(p>26&&p<27){
-  const v=Math.sin(back*PI);
-  for(const [j,c] of [A,B,plates[17]].entries())plate(c,flat(360+540*j,865-v*73,218),v*.84,-.1,-.1,1,.4)
- }
  return ()=>{
   sparseTitle(1-S(20,20.3,p));
   layer(enter*(1-fill),()=>{
@@ -190,7 +186,6 @@ function recover(t){
     line([x,y],[x+u,y-55],orange,1.8);dot(x,y,4)
    }
   });
-  if(p>26&&p<27)layer(Math.sin(back*PI),()=>{for(let j=0;j<3;j++)for(let k=0;k<9;k++)line([360+540*j,790],[x-265+185*j+37*k,320+31*k],'#ffca865e',1.45)});
   copy(27,27,98,367,'Photo texture',['DUST chooses a visible source','photograph for each triangle.'],'218,487 TRIANGLES',69)
  }
 }
@@ -208,13 +203,14 @@ function voxel(){
  label('ZERO CROSSING',661,904,white,'right',17)
 }
 function cellDemo(){
+ if(cubeActive())return cubeLab();
  const pts=[];
  for(let i=0;i<8;i++){
    const v=V(i&1?85:-85,i&2?85:-85,i&4?85:-85).applyEuler(new T.Euler(.36,time*.26,0));
    pts.push([315+v.x,565+v.y])
  }
  for(let i=0;i<8;i++)for(let bit of [1,2,4])if(!(i&bit))line(pts[i],pts[i+bit],'#ffcb9699',1.8);
- const x=[0,1,5,4].map((j,i)=>lerp(pts[j],pts[j+2],clamp([.31,.67,.73,.35][i]+isoShift(),.02,.98)));
+ const x=[0,1,5,4].map((j,i)=>lerp(pts[j],pts[j+2],[.31,.67,.73,.35][i]));
  poly(x,'#ff843786',amber,2);line(x[0],x[2],white,2);pts.forEach((v,i)=>dot(...v,6,(i&2)?'#83acd8':orange));
 }
 
@@ -456,7 +452,10 @@ function hand(i,x,y,w,amount,photographic=1,accent=false){
 }
 function gestures(t){
  const enter=S(33,34,p),hybrid=S(34,35,p),rules=S(35,36,p),timing=S(36,37,p),demo=S(37,38,p),fail=S(38,39,p),app=S(39,40,p);
- if(enter<1)artifact(4,1320-860*enter,530,1-enter,1.12-.32*enter);
+ if(enter<1){
+  if(skipped.has(33))artifact(6,1270-260*enter,540,1-S(0,.5,enter),1.1-.2*enter,0,1);
+  else artifact(4,1320-860*enter,530,1-enter,1.12-.32*enter)
+ }
  const dt=t-startedAt;
  const held=live?live.held:startedAt<0?S(37.42,38,p):clamp(dt/holds[action]);
  const response=live?0:startedAt<0?S(37.67,38,p):ease((dt-holds[action])/1.04);
@@ -467,6 +466,7 @@ function gestures(t){
   artifact(2,1355+360*(1-demo)+480*fail,483,demo*(1-fail),.77*zoom,turn)
  }
  return ()=>{
+  if(skipped.has(33))supportCaption(1-S(0,.46,enter));
   layer(enter*(1-S(0,.52,timing)),()=>{
    const x=1300-812*hybrid+810*rules;
    hand(0,x,540,737,S(33.36,34,p),1-.69*hybrid+.05*rules,rules>.55)
@@ -516,7 +516,12 @@ function gestures(t){
     if(action===j)line([x-63,998],[x+63,998],orange,3)
    })
   });
-  layer(S(.45,1,fail)*(1-S(0,.46,app)),()=>{
+  failScene(fail,S(.45,1,fail)*(1-S(0,.46,app)));
+  viewerFrame(S(.44,1,app))
+ }
+}
+function failScene(fail,v){
+  layer(v,()=>{
    label('DEVELOPMENT REPLAY   /   33 OF 34 CLIPS PASSED',960,171,orange,'center');
    showText('A fist before the turn',960,267,75,'center');
    const sweep=S(.46,.98,fail),stamp=s=>238+s*1030;
@@ -538,9 +543,7 @@ function gestures(t){
    layer(S(.52,.63,sweep),()=>label('12 FALSE TRIGGERS',stamp(.503),710,orange,'center',18));
    layer(S(.92,1,sweep),()=>{glow(stamp(1.374),623,49);mark([stamp(1.374),623],19);dot(stamp(1.374),623,7,amber)});
    lines(['A closed hand lasted long enough to trigger 12 unwanted zoom frames.','The palm faced the camera, so the orientation check also passed.'],960,869,29,'center')
-  });
-  viewerFrame(S(.44,1,app))
- }
+  })
 }
 function viewerFrame(v){
  layer(v,()=>{
@@ -573,7 +576,7 @@ function credits(t){
    places.push([x,opacity,v,w])
  }
  return ()=>{
-  viewerFrame(1-S(40,40.42,p));
+  if(skipped.has(40))failScene(1,1-S(40,40.42,p));else viewerFrame(1-S(40,40.42,p));
   layer(enter*(1-close)*(1-any),()=>{
    label('EGYPT UNIVERSITY OF INFORMATICS    /    CSE 353',960,166,amber,'center',18);
    label('1–5    SELECT A PORTRAIT',960,981,soft,'center',16)

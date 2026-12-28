@@ -15,7 +15,9 @@ try{
  const hold=times.map((_,i)=>i===41?18.3:i===0?1.48:i===42?2.28:i===28?2.75:i===38?8.45:.8);
  const names=await page.evaluate('sounds');
  let frame=0,events=[];
+ const skipped=await page.evaluate('[...skipped]');
  for(let i=tail?41:0;i<43;i++){
+  if(skipped.includes(i))continue;
   if(i===41)for(let j=0;j<5;j++)events.push([frame/fps+times[i]+1.35+3.22*j,'inspect',.33]);
   events.push([frame/fps,names[i],i===0?.96:.71]);
   if(i===1)for(let delay of [1.13,1.53,1.94])events.push([frame/fps+delay,'shutter',.33]);
@@ -26,7 +28,7 @@ try{
   console.log(i,frame);
   for(let k=0;k<count;k++){
    let jpg=await page.evaluate(async ([i,u,t,settled])=>{
-    step=i;p=i-1+ease(u);
+    step=i;p=i-1+Math.max(1e-6,ease(u));
     if(i===41&&settled>=1.35){
       let offset=settled-1.35,member=Math.floor(offset/3.22);
       if(member<5){
