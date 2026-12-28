@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>How the project works: R1 to R3 and G1 to G3</title>
+<style>
+@page{size:A4;margin:14mm 18mm 15mm;@bottom-right{content:counter(page) " / " counter(pages);font:8.5pt "Segoe UI",sans-serif;color:#667}}
+*{box-sizing:border-box}
+body{margin:0;font:10.3pt/1.45 "Segoe UI",Arial,sans-serif;color:#1c2733;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{font-size:23pt;line-height:1.15;margin:0 0 6pt;color:#12263f}
+h2{font-size:16pt;margin:20pt 0 6pt;padding-bottom:4pt;border-bottom:1.5pt solid var(--c);color:var(--c)}
+h3{font-size:12.5pt;margin:14pt 0 4pt;color:#12263f}
+h2,h3{break-after:avoid}
+.r{--c:#0f6b60}.g{--c:#34509c}.v{--c:#7a4a12}
+.tag{display:inline-block;background:var(--c);color:#fff;border-radius:3pt;padding:0 6pt;margin-right:5pt;font-size:11pt}
+p{margin:5pt 0}ol,ul{margin:4pt 0;padding-left:18pt}li{margin:2.5pt 0;break-inside:avoid}
+code{font:9.3pt Consolas,monospace;color:#44546a}
+.out{border-left:2.5pt solid var(--c);padding:3pt 0 3pt 9pt;margin:7pt 0;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:7pt 0}tr{break-inside:avoid}
+th,td{text-align:left;padding:4pt 8pt;border-bottom:.6pt solid #cfd6df}th{color:var(--c)}
+svg{display:block;width:100%;margin:12pt 0 4pt}
+p:has(>code:only-child){break-after:avoid}
+</style></head><body>
+<h1>How the project works, step by step</h1>
+<p>Gesture-Controlled 3D Reconstruction, CSE 353</p>
+<p>The project has two tracks that meet in one viewer. The 3D track is R1, R2, R3. The hand gesture track has its own roles: G1, G2, G3.</p>
+
+<svg viewBox="0 0 700 150" font-family="Segoe UI,Arial" font-size="13" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#667"/></marker></defs>
+<g fill="#e4f1ee" stroke="#0f6b60"><rect x="1" y="10" width="90" height="44" rx="5"/><rect x="121" y="10" width="110" height="44" rx="5"/><rect x="261" y="10" width="140" height="44" rx="5"/><rect x="431" y="10" width="100" height="44" rx="5"/></g>
+<g fill="#e7ebf7" stroke="#34509c"><rect x="1" y="96" width="90" height="44" rx="5"/><rect x="121" y="96" width="110" height="44" rx="5"/><rect x="261" y="96" width="140" height="44" rx="5"/><rect x="431" y="96" width="100" height="44" rx="5"/></g>
+<rect x="590" y="50" width="108" height="50" rx="5" fill="#f7ecdd" stroke="#7a4a12"/>
+<g fill="#1c2733"><text x="46" y="37">Photos</text><text x="176" y="37">R1 matches</text><text x="331" y="37">R2 cameras, points</text><text x="481" y="37">R3 mesh</text>
+<text x="46" y="123">Webcam</text><text x="176" y="123">Landmarks</text><text x="331" y="123">Pose</text><text x="481" y="123">Command</text><text x="644" y="80">Viewer</text></g>
+<g stroke="#667" stroke-width="1.4" fill="none" marker-end="url(#a)"><path d="M91 32H119"/><path d="M231 32H259"/><path d="M401 32H429"/><path d="M91 118H119"/><path d="M231 118H259"/><path d="M401 118H429"/><path d="M531 32H560V66H588"/><path d="M531 118H560V84H588"/></g>
+</svg>
+
+<section class="r">
+<h2>3D reconstruction track</h2>
+<p><code>reconstruction/workflow.py</code> runs all three parts in one call.</p>
+<h3><span class="tag">R1</span>Find the same detail in different photos</h3>
+<p><code>reconstruction/r1/</code></p>
+<ol>
+<li><b>Load photos.</b> There are 5 DTU scans plus our own keyboard and figurine. Photos are resized to 1200 px, and masks hide the background.</li>
+<li><b>Detect features.</b> SIFT and ORB each find up to 3000 distinctive points per photo. Each point gets a descriptor, a numeric fingerprint.</li>
+<li><b>Match.</b> For each point, find the 2 closest descriptors in the other photo.</li>
+<li><b>Lowe's ratio test.</b> Keep a match only if the best distance is under 0.75 × the second best. This drops ambiguous matches.</li>
+</ol>
+<p class="out"><b>Gives R2:</b> matched pixel pairs with image and feature IDs. On scan24, SIFT kept 73,537 matches and ORB 57,258.</p>
+
+<h3><span class="tag">R2</span>Find the cameras, then the 3D points</h3>
+<p><code>reconstruction/r2/</code></p>
+<ol>
+<li><b>Remove bad matches.</b> RANSAC estimates the essential matrix (the relative rotation and direction between two cameras) and rejects matches that don't fit.</li>
+<li><b>Start with one good pair.</b> Triangulate its matches: two rays from two cameras meet at a 3D point.</li>
+<li><b>Add the other cameras.</b> PnP finds each new camera's position from 3D points already known. Each new camera then allows more triangulation.</li>
+<li><b>Bundle adjustment.</b> Adjust all cameras and points together to minimize reprojection error (0.19 px median on scan24).</li>
+<li><b>Dense stereo</b> (<code>dense.py</code>). Features alone are too sparse, so it estimates a depth for every object pixel. A depth stays only if at least 2 other photos agree.</li>
+</ol>
+<p class="out"><b>Gives R3:</b> camera poses, a coloured point cloud and depth maps.<br><b>Why RANSAC matters:</b> on scan24, 36 of 36 photos registered with it and 0 of 36 without it (SIFT).</p>
+
+<h3><span class="tag">R3</span>Turn points into a surface</h3>
+<p><code>reconstruction/surface/</code></p>
+<ol>
+<li><b>Clean.</b> Remove duplicates, outliers and stray clusters.</li>
+<li><b>Normals.</b> Fit a small plane around each point with PCA. The cameras that see the point decide which side is outside.</li>
+<li><b>Build the surface</b>, using one of two methods:
+<ul><li><b>TSDF</b> fuses the depth maps in a voxel grid. It is used when depth covers at least 50% of the object.</li>
+<li><b>Poisson</b> fits a smooth surface through points and normals. It is used when depth is poor, because it spans gaps.</li>
+<li>Marching cubes then extracts the triangles.</li></ul></li>
+<li><b>Post-process.</b> Drop fragments, smooth, trim invented surface and fill small holes.</li>
+<li><b>Texture.</b> Each triangle takes its colour from the photo that sees it best.</li>
+<li><b>Quality report.</b> It has triangle count, holes, F-score, silhouette overlap and a grade. Problem areas are flagged to R1 (not enough photos) or R2 (bad points).</li>
+</ol>
+<p class="out"><b>Result:</b> 7 finished models. Keyboard, scan40 and scan55 are graded "good". Figurine, scan24, scan37 and scan65 are "fair". None is watertight, since unseen sides stay open.</p>
+</section>
+
+<section class="g">
+<h2 class="new">Hand gesture track</h2>
+<h3><span class="tag">G1</span>Define the poses</h3>
+<table><tr><th>Pose</th><th>Command</th></tr>
+<tr><td>Thumb, index and middle up</td><td>Rotate left</td></tr><tr><td>OK sign</td><td>Rotate right</td></tr><tr><td>Open palm</td><td>Zoom in</td></tr><tr><td>Fist</td><td>Zoom out</td></tr><tr><td>Three fingers, thumb tucked</td><td>Reset</td></tr><tr><td>Anything else</td><td>No command</td></tr></table>
+
+<h3><span class="tag">G2</span>Trained model, "V4"</h3>
+<p><code>gestures/gesture_fusion_v4.py</code></p>
+<ol><li>MediaPipe finds 21 hand landmarks.</li><li>ResNet-18 classifies the cropped hand image.</li><li>An SVM classifies the landmark positions and distances.</li><li>The scores are averaged: 25% ResNet, 75% SVM.</li><li>A command needs 4 of the last 5 frames to agree.</li></ol>
+<p class="out"><b>Result:</b> 69.8% accuracy and 73.3% macro-F1, on one validation person. Most errors involve "no command".</p>
+
+<h3><span class="tag">G3</span>Live recognition</h3>
+<p><code>gestures/static.py</code></p>
+<p>This rule-based recognizer is <b>the one the viewer uses</b>.</p>
+<ol><li>MediaPipe gives 21 landmarks in 3D.</li><li>Rules measure which fingers are extended, relative to palm size, so distance from the camera matters less.</li><li>Zoom also requires the palm to face the camera.</li><li>You must hold the pose: 0.16 s to rotate, 0.28 s to zoom (0.75 s right after a rotation), 0.75 s to reset.</li><li>Losing the pose stops the command. Reset fires once per hold.</li></ol>
+<p class="out"><b>Result:</b> 33 of 34 development clips were correct before the palm check was added. Those clips also shaped the rules, so this is not an independent test.</p>
+</section>
+
+<section class="v">
+<h2>Joining them: the viewer</h2>
+<p><code>app/</code></p>
+<ol><li>It loads the R3 meshes.</li><li>The camera and recognizer run in a <b>separate process</b>, because the 3D drawing loop would starve a camera thread.</li><li>While a pose is held, the view moves at constant speed. It stops on release or if the camera stalls.</li></ol>
+
+<h2>If the examiner asks</h2>
+<ul><li><b>HOG + SVM was planned for G3 but is not in the repo.</b> The SVM we have uses landmarks, so don't present it as HOG + SVM.</li>
+<li><b>The gesture dataset and training code are not in the repo either</b>, only the trained weights and validation results.</li>
+<li><b>There is no independent gesture test yet</b> with new people.</li></ul>
+</section>
+</body></html>

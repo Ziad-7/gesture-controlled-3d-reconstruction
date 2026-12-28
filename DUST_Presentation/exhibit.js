@@ -124,22 +124,22 @@ function recover(t){
  const rx=.19+.17*enter-.19*fill+.055*Math.sin(t*.42)*enter,ry=-.22+.31*Math.sin(t*.22)-.73*enter+.68*match+.15*slice+.11*clay;
  const d=(6.44+enter*1.4-match*.81+.35*slice+.7*clay)/spin.z;
  camera(x,541,d,rx+spin.x,ry+spin.y,[0,0,0],0);
- basis.position.set(0,0,-d);
+ if(!viewing())basis.position.set(0,0,-d);
  cloud.position.copy(basis.position);cloud.visible=p<23;
  cloud.material.uniforms.grow.value=1.02-1.1*fill;
  cloud.material.uniforms.ghost.value=0;
- dense.visible=p>22&&p<25;
+ dense.visible=p>22&&p<25||build()<1;
  dense.position.copy(basis.position);dense.quaternion.copy(basis.quaternion);
  dense.material.uniforms.amount.value=fill*1.04;
- dense.material.uniforms.trim.value=-1.68+clay*3.62;
+ dense.material.uniforms.trim.value=-1.68+clay*Math.min(1,build())*3.62;
  if(p>24){
-   const body=show(0,x-1210*(dancer-back),541,d,rx+spin.x,ry+spin.y, S(26.42,27,p),1-dancer+back,clay);
-   if(body)body.quaternion.copy(basis.quaternion);
+   const body=show(0,x-1210*(dancer-back),541,d,rx+spin.x,ry+spin.y, S(26.42,27,p)*clamp(build()-1),1-dancer+back,clay*Math.min(1,build()));
+   if(body){body.quaternion.copy(basis.quaternion);if(viewing())body.position.copy(basis.position)}
    const demo=dancer-back;
    if(demo>0)show(4,1220+900*(1-demo),556,4.12/spin.z,.04+spin.x,-.3+.18*Math.sin(t*.45)+spin.y,0,demo,S(25.23,26,p));
  }
  const depthIndex=Math.round(95*S(20.04,20.91,p)*(1-match)+42*match);
- const proj=optics.depth[depthIndex],surface=plane(A,proj);
+ const proj=optics.depth[depthPick(depthIndex)],surface=plane(A,proj);
  if(p>26&&p<27){
   const v=Math.sin(back*PI);
   for(const [j,c] of [A,B,plates[17]].entries())plate(c,flat(360+540*j,865-v*73,218),v*.84,-.1,-.1,1,.4)
@@ -160,12 +160,12 @@ function recover(t){
   });
   copy(21,21,96,355,'96 depth planes',['For each pixel, sweep from far to','near in equal steps of inverse depth.'],'MULTI-VIEW STEREO',65);
   layer(by(21,21),()=>{label('FAR',100,608,amber);label('NEAR',615,608,amber,'right');
-   for(let j=0;j<96;j++)line([103+j*5.3,652],[103+j*5.3,688+j%8],j===depthIndex?orange:'#ffd9b66b',j===depthIndex?4:1.5)
+   for(let j=0;j<96;j++)line([103+j*5.3,652],[103+j*5.3,688+j%8],j===depthPick(depthIndex)?orange:'#ffd9b66b',j===depthPick(depthIndex)?4:1.5)
   });
   layer(S(21.14,21.67,p)*(1-S(22,22.48,p)),()=>{
    showText('Which depth fits?',90,203,64);
    lines(['Compare 7 × 7 patches in four nearby views.','Average the two best correlations.'],94,286,28);
-   const k=Math.round(95*S(21.1,21.68,p)*(1-S(21.69,22,p))+42*S(21.69,22,p)),sample=optics.sweep[k];
+   const k=depthPick(Math.round(95*S(21.1,21.68,p)*(1-S(21.69,22,p))+42*S(21.69,22,p))),sample=optics.sweep[k];
    gridPatch(96,448,optics.ref,'VIEW 30');gridPatch(301,448,sample[2],'VIEW '+plates[sample[1]].id);
    label('MEAN NCC',524,485,orange,'left',18);showText(sample[0].toFixed(3),519,564,63);
    const curve=optics.sweep.map(([n],i)=>[97+6.9*i,889-154*clamp(n)]);
@@ -199,7 +199,7 @@ function voxel(){
  lines(['Each voxel stores a weighted, truncated','signed distance to the measured surface.'],99,365,28);
  const shift=performance.now()*.0005,fn=x=>687+Math.sin(x*.013+shift)*64;
  for(let j=0;j<9;j++)for(let i=0;i<15;i++){
-  const x=100+i*38,y=531+j*38,dist=(fn(x)-y)/92;
+  const x=100+i*38,y=531+j*38,dist=(fn(x)-y)/truncation();
   layer(.21+.65*clamp(Math.abs(dist)),()=>{ctx.fillStyle=dist>0?'#e46729':'#577594';ctx.fillRect(x-1,y-1,34,34)})
  }
  for(let i=0;i<561;i+=3)line([100+i,fn(100+i)+16],[103+i,fn(103+i)+16],white,3.4);
@@ -214,7 +214,7 @@ function cellDemo(){
    pts.push([315+v.x,565+v.y])
  }
  for(let i=0;i<8;i++)for(let bit of [1,2,4])if(!(i&bit))line(pts[i],pts[i+bit],'#ffcb9699',1.8);
- const x=[0,1,5,4].map((j,i)=>lerp(pts[j],pts[j+2],[.31,.67,.73,.35][i]));
+ const x=[0,1,5,4].map((j,i)=>lerp(pts[j],pts[j+2],clamp([.31,.67,.73,.35][i]+isoShift(),.02,.98)));
  poly(x,'#ff843786',amber,2);line(x[0],x[2],white,2);pts.forEach((v,i)=>dot(...v,6,(i&2)?'#83acd8':orange));
 }
 
@@ -225,7 +225,7 @@ const pos=(i,phase=0)=>{
 };
 function artifact(i,x,y,alpha=1,mag=1,phase=0,heat=0,photo=1,tilt=0){
  const [rx,ry,d,roll]=pos(i,phase);
- show(i,x,y,d/(mag*spin.z),rx+spin.x+tilt,ry+spin.y,photo,alpha,1,heat,roll)
+ show(i,x,y,d/(mag*spin.z),rx+spin.x+tilt,ry+spin.y,photo*texMix,alpha,1,heat,roll)
 }
 function shadow(x,y,w,v){
  layer(v,()=>{ctx.save();ctx.translate(x,y);ctx.scale(1,.09);glow(0,0,w,'#fc8640',.37);ctx.restore()})
@@ -290,28 +290,35 @@ function ensemble(t){
   supportCaption(S(.53,1,depart))
  }
 }
+// Mean distance, comment, F-score against our own points and against the DTU scan. Report, table 8.
+const accuracy=[
+ ['0.50 mm',['The house is the closest of the four.','Its brick and windows give every photo','plenty of detail to match.'],'0.970','0.92'],
+ ['0.55 mm',['The rabbit was our validation object.','We checked it once and did not tune','the settings on it.'],'0.992','0.90'],
+ ['0.60 mm',['The blocks have large, rough faces with','enough texture for dense stereo.'],'0.986','0.87'],
+ ['2.40 mm',['The scissors fit the reconstructed points','well, but the camera alignment shifts','the mesh against the reference scan.'],'0.942','0.17']
+];
 function gallery(t){
  if(p<=29)return ensemble(t);
  fx.focus.value.set(.86,.55);fx.intensity.value=.71;
  const compare=S(29,30,p),gap=S(30,31,p),keys=S(31,32,p),cal=S(32,33,p);
  const skull=1-compare+gap-keys;
  if(skull>.001)artifact(6,1270-200*compare+220*gap,540,skull,1.1-.16*gap,.65*gap,1-compare,1,.46*gap);
- if(compare>gap)artifact(5,1324,445,compare-gap,.82,.07,0);
+ if(compare>gap)artifact([0,2,1,5][accPick],1324,445,compare-gap,.82,.07,0);
  if(keys>cal)show(3,960,488,5.66/spin.z,.46+spin.x,-.88+.11*Math.cos(t*.35)+spin.y,1,keys-cal,1,0,-.898);
  if(cal)artifact(4,1320,530,cal,1.12);
  return ()=>{
   supportCaption(1-S(0,.46,compare));
   layer(S(.48,1,compare)*(1-S(0,.45,gap)),()=>{
    label('CAMERA-ALIGNED DTU COMPARISON',97,181,orange);
-   showText('2.40 mm',87,297,119);
-   lines(['The scissors fit the reconstructed points','well, but the camera alignment shifts','the mesh against the reference scan.'],96,427,29);
+   showText(accuracy[accPick][0],87,297,119);
+   lines(accuracy[accPick][1],96,427,29);
    label('INTERNAL F-SCORE',99,606,soft);label('REFERENCE F @ 1 MM',465,606,soft);
-   showText('0.942',95,672,59);showText('0.17',465,672,59);
+   showText(accuracy[accPick][2],95,672,59);showText(accuracy[accPick][3],465,672,59);
    label('MEAN BIDIRECTIONAL DISTANCE',99,798,soft,'left',17);
    const items=[['House',.5],['Rabbit',.55],['Blocks',.6],['Scissors',2.4]];
    items.forEach(([name,d],j)=>{
-    const x=100+j*446;txt(name,x,873,27,white);label(d.toFixed(2)+' mm',x+361,873,j===3?orange:amber,'right',19);
-    line([x,928],[x+361,928],'#ffffff26',4);line([x,928],[x+361*d/2.4*compare,928],j===3?orange:amber,5)
+    const x=100+j*446;txt(name,x,873,27,white);label(d.toFixed(2)+' mm',x+361,873,j===accPick?orange:amber,'right',19);
+    line([x,928],[x+361,928],'#ffffff26',4);line([x,928],[x+361*d/2.4*compare,928],j===accPick?orange:amber,5)
    })
   });
   layer(S(.46,1,gap)*(1-S(0,.43,keys)),()=>{
@@ -413,7 +420,7 @@ function extraClick(e){
    if(j>=0){selectModel(j);return true}
   }
  }
- if(step===38&&y>=842&&y<1010){runHand(clamp(Math.floor((x-85)/350),0,4));return true}
+ if(step===38&&!live&&y>=842&&y<1010){runHand(clamp(Math.floor((x-85)/350),0,4));return true}
  if(step===41&&y>=170&&y<965){
   if(portrait!==-1)return false;
   else focusMember(clamp(Math.round((x-280)/340),0,4));return true
@@ -423,6 +430,7 @@ function extraClick(e){
 function hand(i,x,y,w,amount,photographic=1,accent=false){
  const im=films[i],clip=handClips[i],frame=window.exportFrame||im.frame==null?Math.round(im.currentTime*clip.fps):im.frame;
  const pts=clip.pts[frame%clip.pts.length].map(([u,v])=>[x+w*(u-.5),y+w*(v-.5)]);
+ if(amount>.9)handPts=pts;
  if(photographic>0)layer(photographic,()=>{
   ctx.save();
   ctx.beginPath();ctx.arc(x,y,w*.498,0,2*PI);ctx.clip();
@@ -450,8 +458,8 @@ function gestures(t){
  const enter=S(33,34,p),hybrid=S(34,35,p),rules=S(35,36,p),timing=S(36,37,p),demo=S(37,38,p),fail=S(38,39,p),app=S(39,40,p);
  if(enter<1)artifact(4,1320-860*enter,530,1-enter,1.12-.32*enter);
  const dt=t-startedAt;
- const held=startedAt<0?S(37.42,38,p):clamp(dt/holds[action]);
- const response=startedAt<0?S(37.67,38,p):ease((dt-holds[action])/1.04);
+ const held=live?live.held:startedAt<0?S(37.42,38,p):clamp(dt/holds[action]);
+ const response=live?0:startedAt<0?S(37.67,38,p):ease((dt-holds[action])/1.04);
  if(demo>0&&fail<1){
   const k=action===4?1-response:1;
   const zoom=mix(1,mag,k)*(action===0?1+.28*response:action===1?1-.22*response:1);
@@ -496,12 +504,12 @@ function gestures(t){
   layer(S(.5,1,demo)*(1-S(0,.47,fail)),()=>{
    const blend=startedAt<0?1:clamp(dt/.16);
    if(blend<1)layer(1-blend,()=>hand(previous,392,495,523,1,.63));
-   layer(blend,()=>hand(action,392,495,523,1,.63));
-   label('RECORDED VIDEO   /   PRESS 1–5 OR CLICK',960,168,amber,'center',18);
-   showText(commands[action],908,405,54,'center');
+   layer(blend,()=>live?drawLive(392,495,523):hand(action,392,495,523,1,.63));
+   label(live?'LIVE CAMERA   /   NOTHING IS RECORDED':'RECORDED VIDEO   /   PRESS 1–5 OR CLICK',960,168,amber,'center',18);
+   showText(live?live.word:commands[action],908,405,54,'center');
    ctx.beginPath();ctx.arc(908,547,61,-PI/2,2*PI*held-PI/2);ctx.strokeStyle=orange;ctx.lineWidth=4;ctx.stroke();
-   label(holds[action].toFixed(2)+' s',908,547,white,'center',19,0);
-   label(held===1?'CONFIRMED':'HOLD',908,657,amber,'center',17);
+   label((live?live.need:holds[action]).toFixed(2)+' s',908,547,white,'center',19,0);
+   label(live?live.note:held===1?'CONFIRMED':'HOLD',908,657,amber,'center',17);
    hands.forEach((h,j)=>{
     const x=250+j*350;label((j+1)+'    '+h.toUpperCase(),x,891,action===j?orange:soft,'center',17);
     txt(commands[j],x,950,34,action===j?white:soft,520,'center',-1);

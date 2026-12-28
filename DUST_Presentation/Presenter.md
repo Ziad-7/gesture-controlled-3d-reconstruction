@@ -2,6 +2,14 @@
 
 Use the numbers in the top right to find each cue. Press C to jump to a chapter. The words below are prompts. Pause on the images and let the audience follow the same feature.
 
+## Hands-on moments
+
+Move the mouse to reveal the controls. The README lists all of them. If time is short, use these three.
+
+- **Cue 16 · Depth along the ray.** “View 30 cannot tell where on this ray the point sits. Watch what view 32 sees when I move it.” The point slides along the epipolar line.
+- **Cue 28 · Stand in a camera.** Press **E**, click a camera and slide from photograph to model. “If the camera were wrong, the picture would jump.”
+- **Cue 39 · Your own hand.** Press **L** and allow the webcam. Test this on the presentation computer first. Press **L** again for the recordings.
+
 ## 01–04 · From the skull to the house
 
 “Look at the missing piece on top of this skull. We’ll come back to it when we test what the reconstruction actually recovered.”

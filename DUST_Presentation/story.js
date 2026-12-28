@@ -51,7 +51,7 @@ function header(){
 }
 const by=(a,b,tail=.32)=>S(a-.65,a,p)*(1-S(b,b+tail,p));
 function copy(a,b,x,y,title,lines=[],eyebrow='',size=71,align='left'){
- let v=by(a,b,.45);if(v<.001)return;
+ let v=by(a,b,.45)*textFade();if(v<.001)return;
  y+=24*(1-v);
  layer(v,()=>{
   if(eyebrow)label(eyebrow,x,y-size*.99,orange,align,19);
@@ -124,7 +124,7 @@ function render(t){
  if(p>0&&p<5)acquire();
  if(p>3&&p<7)features(detail,hist,split);
  if(p>6&&p<12)matching();
- if(p>11)geometry(pose,final);
+ if(p>11)layer(1-look.k,()=>geometry(pose,final));
  header();
 }
 function opening(){
@@ -184,7 +184,7 @@ function features(detail,hist,split){
   const reveal=S(3,4,p)*1.19;
   for(let i=0;i<scan.keys.length;i++){
    const [x,y,s,a]=scan.keys[i],v=clamp((reveal-x/1200-(i%13)*.008)*11);
-   if(!v)continue;
+   if(!v||keyHidden(s))continue;
    const [X,Y]=at(A,x,y);
    if(s<5.4){dot(X,Y,1.5*v,'#ffbd7dd0');continue}
    const r=clamp(s*.59,3,18)*v;
@@ -276,7 +276,7 @@ function matching(){
   for(const [i,pair] of scan.pairs.entries()){
    const from=at(A,...scan.keys[pair[0]]),to=at(B,pair[1],pair[2]);
    const ok=pair[7],f=S((i%21)*.027,.44+(i%21)*.027,grow),fade=1-S(.015*(i%24),.57+.015*(i%24),remove)*.94;
-   if(!f||!fade)continue;
+   if(!f||!fade||matchHidden(pair))continue;
    layer(fade*(1-focus),()=>{
     const color=ok?amber:'#ff532d';
     line(from,lerp(from,to,f),ok?'#ffe7bd43':'#ff552876',ok?1.2:1.65);

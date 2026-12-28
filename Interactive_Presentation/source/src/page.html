@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gesture-Controlled 3D Reconstruction</title><meta name="theme-color" content="#003153"><style>/*CSS*/</style></head>
+<body data-theme="blue">
+<div id="paper"></div><img id="photo" alt="" draggable="false"><canvas id="gl" aria-label="3D model. Drag to turn it."></canvas>
+<main>
+<section class="s title" id="start" data-label="Start">
+  <div class="copy"><h1><span>Gesture-Controlled</span> 3D&nbsp;Reconstruction</h1>
+  <p class="lead">From ordinary photographs to a 3D model you can turn with your hand</p>
+  <p class="who">Abdelrahman&nbsp;Essmat, Ziad&nbsp;Rabie, Hesham&nbsp;Elkateb, Ziad&nbsp;Fathallah, Mohammed&nbsp;Wagih<br>Supervised by Dr. Hala and Eng. Ziad<br>CSE 353 Computer Vision, December 2026</p></div>
+  <div class="stage"></div>
+</section>
+
+<section class="s flow" id="overview" data-label="Overview" data-theme="pale">
+  <h2>Photos become a model. A hand moves it.</h2>
+  <div class="paths">
+    <button data-go="matches"><img src="data:image/webp;base64,/*T-photo*/" alt=""><b>1. Feature matching</b><span>Find the same detail in two photos</span></button>
+    <button data-go="cameras"><img src="data:image/webp;base64,/*T-cams*/" alt=""><b>2. Camera positions</b><span>Work out where each photo was taken</span></button>
+    <button data-go="surface"><img src="data:image/webp;base64,/*T-points*/" alt=""><b>3. Dense stereo</b><span>Find a depth for every object pixel</span></button>
+    <button data-go="surface"><img src="data:image/webp;base64,/*T-mesh*/" alt=""><b>4. Surface and texture</b><span>Turn points into a solid model</span></button>
+    <button data-go="hands" class="hand"><svg class="mini" viewBox="0 0 100 100"></svg><b>5. Gesture recognition</b><span>Read a hand pose from the webcam</span></button>
+    <button data-go="viewer" class="meet"><img src="data:image/webp;base64,/*T-viewer*/" alt=""><b>6. Interactive viewer</b><span>Both paths meet: the hand turns the model</span></button>
+    <svg class="join" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+</section>
+
+<section class="s pair" id="matches" data-label="Matches">
+  <div class="head"><h2>The same detail, found in two photos</h2>
+  <p>SIFT proposes matching points. RANSAC keeps the ones that fit a single camera movement.</p>
+  <div class="seg" role="group" aria-label="Matches to show"><button data-m="all">All matches <b>593</b></button><button data-m="keep">Kept by RANSAC <b>347</b></button><button data-m="drop">Rejected <b>246</b></button></div></div>
+  <div class="photos"><img alt="House, first photo" draggable="false"><img alt="House, second photo" draggable="false"><canvas></canvas></div>
+  <p class="cap">Point at a photo to magnify the nearest match in both.</p>
+</section>
+
+<section class="s ransac" id="ransac" data-label="RANSAC" data-theme="pale">
+  <div class="head"><h2>Without RANSAC, no camera was placed</h2>
+  <p>Each square is one photo. A filled square means the system found where it was taken.</p>
+  <button class="switch" role="switch" aria-checked="false"><i></i><span>RANSAC off</span></button></div>
+  <div class="count"><strong>0</strong><span>of 112 photos placed</span></div>
+  <div class="dots"></div>
+  <p class="cap">SIFT matches, early version of the camera stage. The final version places 61 of the 65 figurine photos.</p>
+</section>
+
+<section class="s cams" id="cameras" data-label="Cameras">
+  <div class="copy"><h2>36 photos, 36 camera positions</h2>
+  <p class="intro">Every frame sits where our pipeline says the photo was taken. Choose one to stand in that camera and compare the photo with our model.</p>
+  <div class="inside" hidden><p>Slide between the real photo and our model. If the camera is right, nothing jumps.</p>
+  <label class="range"><span>Model</span><input type="range" min="0" max="100" value="100" id="mix"><span>Photo</span></label>
+  <div class="row"><button class="btn" data-shot="-1">Previous</button><button class="btn" data-shot="1">Next</button><button class="btn solid" data-shot="0">Back to all cameras</button></div></div>
+  <button class="btn solid enter">Stand in a camera</button></div>
+  <div class="stage"></div>
+</section>
+
+<section class="s surf" id="surface" data-label="Surface">
+  <div class="head"><h2>From points to a textured surface</h2></div>
+  <div class="stage"></div>
+  <div class="scrub"><input type="range" min="0" max="200" value="0" id="dev" aria-label="Build stage">
+  <div class="stops"><button data-s="0"><b>Point cloud</b><span>76,962 points. A depth counts only if two other photos agree.</span></button><button data-s="1"><b>Surface</b><span>218,487 triangles, built with TSDF fusion of the depth maps.</span></button><button data-s="2"><b>Photo texture</b><span>Each triangle takes its colour from the photo that sees it best.</span></button></div></div>
+</section>
+
+<section class="s gallery" id="objects" data-label="Objects" data-theme="pale">
+  <div class="copy"><h2>Seven objects, seven models</h2><h3></h3><dl></dl>
+  <div class="seg" role="group" aria-label="How to draw the model"><button data-v="photo">Photo</button><button data-v="clay">Surface</button><button data-v="wire">Triangles</button><button data-v="points">Points</button></div>
+  <p class="cap">Lighter copies are shown here so the page opens fast. The counts are for the full models.</p></div>
+  <div class="stage"></div><div class="strip"></div>
+</section>
+
+<section class="s acc" id="accuracy" data-label="Accuracy" data-theme="pale">
+  <div class="copy"><h2>About half a millimetre on three of four scans</h2>
+  <p>Average surface error against the DTU laboratory scans, in millimetres. Choose a bar to see the object.</p>
+  <div class="bars"></div><p class="why" aria-live="polite"></p></div>
+  <div class="stage"></div>
+</section>
+
+<section class="s hands" id="hands" data-label="Hands">
+  <div class="head"><h2>Five poses, five commands</h2><p>MediaPipe finds 21 points on the hand. Simple rules read the pose, and it must be held for a moment before it counts.</p></div>
+  <div class="palm"><svg viewBox="-1.55 -2.25 3.1 2.85" aria-hidden="true"></svg><div class="hold"><div><i></i></div><span aria-live="polite"></span></div></div>
+  <div class="stage"></div>
+  <div class="poses"></div>
+</section>
+
+<section class="s conf" id="classifier" data-label="Classifier" data-theme="pale">
+  <div class="copy"><h2>The trained classifier, tested on one person</h2>
+  <p>We also trained a model: ResNet-18 looks at the hand image and an SVM looks at the 21 points. The viewer uses the simpler pose rules.</p>
+  <div class="two"><div><strong>69.8%</strong><span>accuracy</span></div><div><strong>73.3%</strong><span>macro-F1</span></div></div>
+  <p class="why" aria-live="polite"></p></div>
+  <div class="matrix"></div>
+</section>
+
+<section class="s viewer" id="viewer" data-label="Viewer">
+  <div class="copy"><h2>The desktop viewer</h2>
+  <ul><li>Turn the model by hand, mouse or keyboard</li><li>See a quality report and a heat map for every model</li><li>Open it on Windows with a double-click</li><li>187 automated tests cover the pipeline and the viewer</li></ul>
+  <div class="seg" role="group" aria-label="Screenshot"><button data-p="0">Hand control</button><button data-p="1">Heat map</button></div></div>
+  <div class="shot"><img src="data:image/webp;base64,/*V-hand*/" alt="Viewer with the rabbit model and the hand control card"><img src="data:image/webp;base64,/*V-heat*/" alt="Viewer with a heat map of the house and its quality report"></div>
+</section>
+
+<section class="s end" id="end" data-label="Lessons">
+  <div class="copy"><h2>What we learned</h2>
+  <dl><dt>Measure against an independent reference</dt><dd>It showed errors that looked fine by eye.</dd><dt>Plain, smooth surfaces are still hard</dt><dd>Turn the skull to see the hole in the top.</dd><dt>Next</dt><dd>Test the gestures with new people, and close holes on plain surfaces.</dd></dl>
+  <p class="thanks">Thank you. Questions?</p><p class="cap">Test scans from the DTU MVS dataset.</p></div>
+  <div class="stage"></div>
+</section>
+</main>
+<aside id="live" hidden><div class="cam"><video playsinline muted></video><canvas></canvas></div><p aria-live="polite"></p><button class="btn">Stop camera</button></aside>
+<nav><button class="arrow" data-step="-1" aria-label="Previous slide"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6"/></svg></button><ol></ol><span class="now"></span>
+<div class="tools"><button id="t-live">Use my hand</button><button id="t-notes">Notes</button><button id="t-full">Full screen</button></div>
+<button class="arrow" data-step="1" aria-label="Next slide"><svg viewBox="0 0 20 20"><path d="M7.5 4l6 6-6 6"/></svg></button></nav>
+<!--DATA--><script>/*JS*/</script></body></html>
