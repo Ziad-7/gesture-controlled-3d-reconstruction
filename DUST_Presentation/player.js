@@ -33,8 +33,8 @@ function snapshot(){
 function go(n,replay=false){
  if(!ready)return;
  if(step!==13||replay)manualFit=fromFit=0;
- if(selected>=0||heatMix||portrait!==-1||step===38&&startedAt>=0)snapshot();
- resetAction();
+ if(selected>=0||heatMix||portrait!==-1||step===38&&startedAt>=0||labDirty())snapshot();
+ resetAction();resetLab();
  if(!started){
    started=true;start.style.opacity=0;start.inert=true;wake();
    if(n<=0)n=0;
