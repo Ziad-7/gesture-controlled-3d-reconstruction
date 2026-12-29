@@ -37,6 +37,10 @@ function poseFit(){
  const guess=V(...A.p).add(V(2.72,.12+.11*Math.sin(time*.9),.09*Math.cos(time*.7)));
  const rot=new T.Quaternion().setFromEuler(new T.Euler(.03*Math.cos(time*.8),-.06+.065*Math.sin(time*.83),.024));
  rot.slerp(fitQuats[i].clone().slerp(fitQuats[j],f),fit);
+ // A rigid change in pose carries the pinhole, frame and bearing together.
+ const test=poseSweep();
+ guess.x+=test*.54;guess.y+=test*.27;
+ rot.premultiply(new T.Quaternion().setFromEuler(new T.Euler(.075*test,.40*test,-.095*test)));
  const refine=S(14,15,p);
  B.p=lerp(guess.lerp(est,fit).toArray(),original.p,refine);
  B.r=blend(A.r.map(r=>V(...r).applyQuaternion(rot).toArray()),original.r,refine);
@@ -76,7 +80,7 @@ function illustratePose(a,b){
     const pa=at(A,...k),pb=at(B,row[1],row[2]);
     for(const [camera,dir,hit,color] of [[A,ra,pa,orange],[B,rb,pb,amber]]){
      const end=project(V(...camera.p).addScaledVector(dir,4.36+1.49*S(0,2,f)).toArray());
-     layer(i===0?1:.39,()=>{
+     layer(i===0?S(12.25,12.5,p):.39,()=>{
        line(project(camera.p),hit,color,i===0?2:1.5);
        dot(...hit,i===0?4:3,white);
        segment(hit,end,h,color,i===0?2.9:1.5)
@@ -110,10 +114,10 @@ function illustratePose(a,b){
  })
 }
 function registration(final){
- copy(12,12,99,340,'Where is|camera two?',['We fix view 30 as the reference.','The position and rotation of','view 32 are still unknown.'],'TWO CALIBRATED CAMERAS',70);
- copy(13,13,99,296,'Test a pose',['Five matches can suggest several','camera poses. RANSAC checks','each against all 271 matches.'],'ESSENTIAL MATRIX',68);
- layer(by(13,13),()=>lines(['For each pair, the two rays and the','baseline should lie in one plane.'],101,535,26));
- copy(14,14,99,295,'A relative pose',['165 matches support this estimate.','We choose the rotation and direction','that place the points in front of','both cameras.'],'GEOMETRIC CONSENSUS',66);
+ if(introBeat>2)layer(S(2.46,2.91,introBeat),()=>copy(12,12,99,340,'Where is|camera two?',['We fix view 30 as the reference.','The position and rotation of','view 32 are still unknown.'],'TWO CALIBRATED CAMERAS',70));
+ copy(13,13,99,296,'Test a pose',['Five matches give candidates for E.','RANSAC tests each candidate','against all 271 matches.'],'ESSENTIAL MATRIX',68);
+ layer(by(13,13),()=>lines(['A match is an inlier if it lies close','to its predicted epipolar line.'],101,535,26));
+ copy(14,14,99,295,'A relative pose',['165 matches support this estimate.','From E, we choose the pose that','places the points in front of','both cameras.'],'GEOMETRIC CONSENSUS',66);
  layer(by(14,14),()=>label('TRANSLATION SCALE UNKNOWN',99,606,amber,'left',18));
  if(p<=17)return;
  layer(S(17,18,p)*(1-final),()=>{

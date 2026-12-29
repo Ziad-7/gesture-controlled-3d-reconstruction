@@ -27,6 +27,7 @@ These controls fade in with the dock when the pointer moves. Leave the mouse sti
 | 05 | Keep only the larger SIFT patterns |
 | 10 | Tighten the ratio cutoff and compare how many matches fit the final geometry |
 | 12 | Magnify the same detail in both photographs |
+| 13 | Advance through the pinholes, camera close-up, calibrated pair and moving rays. Drag the close-up slider to vary K and press 0 to restore calibration |
 | 14 | Drag between the four pose estimates |
 | 15 | **E** shows camera placement with and without RANSAC |
 | 16 | Move a point along the ray and watch it follow the epipolar line in view 32 |
@@ -52,7 +53,7 @@ Five scenes are skipped: the DTU accuracy comparison, the missing crown, Why SIF
 ## Moments to try during discussion
 
 - **12 · One detail, two views** lets you choose a window corner in view 30. Follow that match through camera estimation and triangulation.
-- **13 · Where is camera two?** View 30 is fixed. The dashed frustum is a placeholder for view 32. Advance to extend the rays and test an estimate.
+- **13 · Where does each ray start?** Space advances one step at a time without changing the slide number. Left reverses each move and R replays it. The slider simulates changing the pinhole relative to the virtual image plane. Only the calibrated values are used in the actual reconstruction. Once the two cameras return, view 30 stays fixed while view 32 moves with its ray. Slide 14 tests estimates against many matches.
 - **14 · Which pose?** Use keys **1–4** to compare four estimates. Watch the second camera rotate and change position. Next advances to the supported pose. Replaying that cue repeats the comparison.
 - **29 · Gallery** shows seven models with registered views and cleaned point counts. Click one or press **1–7** to open details in place. Drag to rotate, scroll to zoom and press **0** to see them all again. **H** switches between textures and surface support. Warm colors indicate a greater distance to the nearest cleaned point.
 - **35 · Commands** lets you drive the rabbit with **1–5** or a click. The hand videos loop, with landmarks tracked in each frame. The original DUST viewer provides live webcam control.

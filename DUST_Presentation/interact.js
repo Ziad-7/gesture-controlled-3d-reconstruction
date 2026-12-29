@@ -13,6 +13,7 @@ const glide=(a,b,r,dt)=>Math.abs(b-a)<.002?b:a+(b-a)*(1-Math.exp(-r*dt));
 
 /* sliders */
 const sliders={
+ 12:{x:101,y:947,w:510,label:'MOVE THE PINHOLE',min:-.45,max:1,step:.005,def:0,ends:['',''],fmt:v=>Math.abs(v)<.001?'CALIBRATED':'0 TO RESET',when:()=>introBeat===1},
  4:{x:112,y:722,w:470,label:'SMALLEST PATTERN',min:2,max:20,step:.5,def:2,ends:['FINE DETAIL','LARGE SHAPES'],fmt:v=>v<=2?'ALL':v.toFixed(1)+' PX'},
  9:{x:1270,y:930,w:560,label:'RATIO CUTOFF',min:.4,max:.75,step:.01,def:.75,ends:['STRICT','AS USED'],fmt:v=>v.toFixed(2)},
  13:{x:101,y:1012,w:515,label:'',min:0,max:3,step:.01,def:0,ends:[],fmt:()=>'',get:()=>fitAt(),set:v=>{manualFit=fromFit=v},drop:()=>{fromFit=manualFit;manualFit=Math.round(manualFit);fitTime=time;play('turn',.4)},stop:1},
@@ -129,7 +130,7 @@ function labKey(k){
   if(rig.goal){rig.goal=0;play('back',.4);return true}
   if(front.goal){front.goal=0;play('back',.4);return true}
   if(live){stopLive();return true}
-  if(k==='0'&&lab.used){snapshot();lab.value={};lab.used=false;if(step===13)manualFit=fromFit=0;return false}
+  if(k==='0'&&lab.used){snapshot();lab.value={};lab.used=false;if(step===13)manualFit=fromFit=0;return step===12}
   return false
  }
  if(k==='arrowup'||k==='arrowdown'){

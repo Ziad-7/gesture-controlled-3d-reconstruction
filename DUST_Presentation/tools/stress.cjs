@@ -24,6 +24,20 @@ try{
    await press(i%2?'ArrowRight':'Space');await wait(i);
    if(i===1)await shot('photos');
    if(i===11){await page.mouse.click(400,367);assert(await page.evaluate('pick!==good'))}
+   if(i===12){
+     for(let beat=1;beat<=3;beat++){
+       await press('Space');await wait(12);assert.equal(await page.evaluate('introBeat'),beat);
+       if(beat===1){
+         const before=await page.evaluate('opticalModel()');
+         await page.mouse.click(555,947);
+         const after=await page.evaluate('opticalModel()');
+         assert(after.cx>before.cx&&after.cy<before.cy&&after.fx<before.fx);
+         await press('0');assert.equal(await page.evaluate('opticalModel().offset'),0);
+       }
+       await shot('bearings'+beat);
+     }
+     await press('r');await wait(12);assert.equal(await page.evaluate('introBeat'),3)
+   }
    if(i===13){for(let j=1;j<=4;j++){await press(String(j));await page.waitForTimeout(800);assert(await page.evaluate('manualFit==='+ (j-1)));await shot('fit'+j)}}
    if(i===20){
     await page.mouse.move(705,530);await page.mouse.down();await page.mouse.move(815,650);await page.mouse.up();await page.mouse.wheel(0,-200);
@@ -49,7 +63,12 @@ try{
  await press('f');assert(await page.evaluate('sfx.length>=shownCues.length-1'));
  await page.evaluate('duration.fill(.13);muted=true');
  await press('End');await wait(42);
- for(const i of shown.slice(0,-1).reverse()){await press('ArrowLeft');await wait(i)}
+ for(const i of shown.slice(0,-1).reverse()){
+   await press('ArrowLeft');await wait(i);
+   if(i===12)for(let beat=2;beat>=0;beat--){
+     await press('ArrowLeft');await wait(i);assert.equal(await page.evaluate('introBeat'),beat)
+   }
+ }
  const chapters=await page.evaluate('stops');
  for(let i=chapters.length-1;i>=0;i--){await press('c');await page.locator('nav button').nth(i).click();await wait(chapters[i])}
  await page.setViewportSize({width:1366,height:768});await page.waitForTimeout(360);

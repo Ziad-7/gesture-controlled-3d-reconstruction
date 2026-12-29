@@ -24,10 +24,19 @@ Point to a corner of the upper window. SIFT assigns an orientation using local b
 
 ## 10–15 · Estimate the camera pose
 
-**Let someone choose a point on cue 12.** “We’ve matched this window across two pictures. Where was the photographer standing?”
+**11 · Where is the 3D point?** “We’ve found the same detail in two pictures. Where in space is the point that produced these two pixels?” The drifting dot is a guess.
 
-- **Choose a reference.** “Keep camera 30 fixed. The dashed camera is floating because we don’t know where to put it or how to turn it yet.”
-- **Follow the rays.** “Calibration tells us the direction of each observed pixel in its own camera. A single pair of directions leaves many possible arrangements. Can we find one arrangement that explains lots of pairs at once?”
+**12 · Choose a point.** Let someone click a window corner. “Ideally the two viewing rays meet at the point we want. What do we need to draw those rays?”
+
+**13 · Pause at each step.** Press Space once for each move.
+
+1. “Each red rectangle is a virtual image plane. The four lines meet at the pinhole, the camera’s optical center.”
+2. “Let’s zoom into view 30. Moving the pinhole relative to this plane changes how a pixel maps to a direction. Watch the numbers in K.” Drag the slider. “The focal lengths are in pixels. The principal point is where the optical axis meets the plane, measured from the upper left.” Press **0** to restore calibration.
+3. “Now each camera knows its own viewing direction. K alone can’t tell us where the other camera is.”
+4. “Keep an eye on the second ray. Its pixel hasn’t changed, but the whole camera has moved. One match leaves many possible poses. Let’s test each pose against many different points.”
+
+**14–15 · The essential matrix and RANSAC.** Each match describes its own scene point. RANSAC checks whether many matches support the same relative geometry.
+
 - **Check consistency.** For a proposed pose, the two rays for a match and the line between the camera centers should lie in one plane. In the second image, this predicts a line near the observed feature. The orange line changes as the second camera moves.
 - **Several estimates.** “For calibrated views, a sample of five matches can propose several essential matrices. We score a proposed geometry by checking whether the other matches fall close enough to their predicted lines.” On cue 14 press **1, 2, 3, 4** or let the next animation compare them. The examples have 10, 26, 84 and 165 supporting matches out of 271.
 - **Recover the pose.** “We decompose the essential matrix and choose the configuration that puts the reconstructed points in front of both cameras. Here the relative rotation is about 24.9°. We know the direction between camera centers. We still need an external measurement to express the separation in millimeters.”

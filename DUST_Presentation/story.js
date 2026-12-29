@@ -117,10 +117,11 @@ function render(t){
   const color=mix(-.045,1.05,S(2.07,2.56,p))-.50*pose;
   const crop=mix(-.04,1.04,S(2.5,2.99,p))-1.1*pose;
   const dim=1-.24*S(3.3,4,p)-.39*detail+.35*split-.25*S(8.3,9,p)+.15*S(10,11,p)+.28*pose;
-  plate(A,rect,(1-final),color-.6*pose,crop,dim,(1-push)+pose*.85);
+  const insert=opticalZoom();
+  plate(A,introPlate(A,rect),1-final,color-.6*pose,crop,dim+.11*searchWeight(),(1-push)+pose*.85*(1-insert));
   if(p>6){
    let other=flat(1438+(1-split)*970,514,800);
-   plate(B,blend(other,plane(B,planeSize()),pose),split*(1-final),1.05-1.1*pose,1.04-1.1*pose,dim,pose*.85)
+   plate(B,introPlate(B,blend(other,plane(B,planeSize()),pose)),split*(1-final)*(1-insert),1.05-1.1*pose,1.04-1.1*pose,dim+.11*searchWeight(),pose*.85)
   }
  }
  if(p>17)plate(third,plane(third,1.63),S(17,18,p)*(1-final),-.1,-.1,.9,.8);
@@ -255,7 +256,10 @@ function features(detail,hist,split){
 function matching(){
  const focus=S(10,11,p),away=S(11,12,p),test=S(7,8,p);
  layer(S(6.5,7,p)*(1-away),()=>{
-  label('VIEW 30',82,167,soft);label('VIEW 32',1838,167,soft,'right');
+  for(const c of [A,B]){
+   const left=c===A,q=c.xy[left?0:1],w=searchWeight();
+   label('VIEW '+c.id,mix(left?82:1838,q[0],w),mix(167,q[1]-23,w),soft,left?'left':'right');
+  }
  });
  function example(pair,k,reject){
   const a=at(A,...scan.keys[pair[0]]),b=at(B,pair[1],pair[2]),c=at(B,pair[3],pair[4]);
@@ -282,7 +286,7 @@ function matching(){
    const from=at(A,...scan.keys[pair[0]]),to=at(B,pair[1],pair[2]);
    const ok=pair[7],f=S((i%21)*.027,.44+(i%21)*.027,grow),fade=1-S(.015*(i%24),.57+.015*(i%24),remove)*.94;
    if(!f||!fade||matchHidden(pair))continue;
-   layer(fade*(1-focus),()=>{
+   layer(fade*(1-focus)*(1-searchWeight()),()=>{
     const color=ok?amber:'#ff532d';
     line(from,lerp(from,to,f),ok?'#ffe7bd43':'#ff552876',ok?1.2:1.65);
     dot(...from,2.5,color);dot(...to,2.5,color)
@@ -293,24 +297,23 @@ function matching(){
   txt('271 candidate matches',87,898,58,white,530,'left',-2);
   txt('The ratio test compares appearance. Repeated windows can still pass.',89,962,27,soft,450,'left',-.4);
  });
- layer(by(10,10),()=>{
+ layer(by(10,10)*(1-searchWeight()),()=>{
   for(const [i,pair] of validPairs.entries()){
    if(i%34!==0)continue;
    const left=at(A,...scan.keys[pair[0]]),right=at(B,pair[1],pair[2]);
    segment(left,right,S(9.15,9.9,p),amber,1.7);mark(left,10);mark(right,10)
   }
-  txt('From pixels to directions',87,898,58,white,530,'left',-2);
-  txt('Camera calibration turns each pixel into a viewing direction in its own camera frame.',89,962,27,soft,450,'left',-.4);
-  txt('K⁻¹ x',1818,909,52,amber,500,'right',0);
  });
- layer(focus*(1-away),()=>{
+ if(searchWeight()>0)drawSearch();
+
+ layer(focus*(1-away)*(1-S(.02,.4,searchWeight())),()=>{
   const choice=hover||pick,point=scan.keys[choice[0]];
   const a=at(A,...point),b=at(B,choice[1],choice[2]);
   for(const pair of validPairs)dot(...at(A,...scan.keys[pair[0]]),2.5,'#ffe1adad');
   label('CLICK A POINT IN VIEW 30 TO TRACE IT',960,168,amber,'center',17,1.4);
   line(a,b,'#ffe1aeaa',2,[6,8]);mark(a);mark(b);
   txt('One detail, two views',87,898,58,white,530,'left',-2);
-  txt('We know where the detail appears in each photograph. Where was the second camera?',89,962,27,soft,450,'left',-.4);
+  txt('Follow one match. If we trace a ray through each pixel, where do the rays meet?',89,962,27,soft,450,'left',-.4);
  });
 }
 function geometry(pose,final){
@@ -336,15 +339,16 @@ function geometry(pose,final){
   })
  }
  layer(pose*(1-final),()=>{
+  if(p<12.55)drawRig();
   illustratePose(a,b,target,point);
-  [A,B].forEach((c,i)=>{
+  layer(S(12.08,12.55,p),()=>[A,B].forEach((c,i)=>{
    const start=project(c.p),v=i?at(c,pick[1],pick[2]):at(c,...scan.keys[pick[0]]);
    const uncertain=i===1&&p<13.87;
    c.xy.forEach(corner=>line(start,corner,uncertain?'#ffa565cb':'#ffd3ab85',1.6,uncertain?[7,6]:[]));
    dot(start[0],start[1],5,white);glow(start[0],start[1],35);
    label('VIEW '+c.id+(uncertain&&p<12.6?'  ?':''),start[0]+(i?23:-23),start[1]+4,amber,i?'left':'right');
    mark(v,10);
-  });
+  }));
   layer(S(13.5,14,p),()=>line(a,b,'#ffb07886',1.4,[6,9]));
   layer(S(13.75,14,p)*(1-first),()=>label('BASELINE',(a[0]+b[0])/2,(a[1]+b[1])/2+34,amber,'center',17));
   if(many>0){

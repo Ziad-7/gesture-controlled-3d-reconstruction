@@ -48,6 +48,8 @@ function go(n,replay=false){
  if(bridge&&p===bridge[0])p=bridge[1]-1+1e-6;
  const jump=!bridge&&(Math.abs(n-p)>1.02||replay||n===0&&p===0);
  if(jump){snapshot();p=n-1}
+ if(n===12)introBeat=step>12&&!replay?3:0;
+ else if(n>12)introBeat=3;
  const backwards=n<p,to=bridge&&n===bridge[0]?bridge[1]-1+1e-6:n;step=n;
  if(n===p){animation=null;cues=[];stopAudio();reset();return}
  let seconds=duration[backwards?(bridge?bridge[1]:n+1):n]||2;
@@ -63,9 +65,26 @@ function go(n,replay=false){
  }[n]||[]);
 }
 const beside=d=>{let n=step+d;while(skipped.has(n))n+=d;return n};
-function next(){go(started?beside(1):0)}
-function back(){if(started)go(beside(-1))}
-function replay(){go(step,true)}
+// Keep the public index at 13 while the presenter inspects the pinhole.
+function advanceRig(direction){
+ if(step!==12||!started)return false;
+ const current=animation?.beatTo??Math.round(introBeat);
+ const dest=current+direction;
+ if(dest<0||dest>3||(!direction&&!dest))return false;
+ if(labDirty()||!direction)snapshot();
+ resetLab();reset();drag=null;stopAudio();cues=[];
+ if(!direction)introBeat=dest-1;
+ const acrossLens=Math.max(current,dest)===1;
+ const seconds=duration[12]*(acrossLens?1.60:.78);
+ animation={from:p,to:12,beatFrom:introBeat,beatTo:dest,at:performance.now(),
+  duration:seconds*1000*(direction<0?.78:1)};
+ play(direction<0?'back':dest===1?'inspect':dest===2?'turn':'shutter',.39);
+ if(dest===1&&direction>=0)cues=[[.72,'select',.32]];
+ return true
+}
+function next(){if(!advanceRig(1))go(started?beside(1):0)}
+function back(){if(started&&!advanceRig(-1))go(beside(-1))}
+function replay(){if(!advanceRig(0))go(step,true)}
 function full(){(document.fullscreenElement?document.exitFullscreen():$('main').requestFullscreen()).catch(()=>message('USE F11 FOR FULLSCREEN'))}
 function toggle(show=menu.inert){
  menu.inert=!show;menu.classList.toggle('open',show);
@@ -91,7 +110,7 @@ addEventListener('keydown',e=>{
  const fn={' ':next,arrowright:next,pagedown:next,enter:next,arrowleft:back,pageup:back,f:full,m:mute,r:replay,home:()=>go(0,true),end:()=>go(lastCue,true),'0':()=>{reset();pick=good;hover=null}}[k];
  if(fn){e.preventDefault();fn()}
 });
-const interactive=()=>!animation&&(step<=1||step>=12&&step<=33&&(step!==28||selected>=0)||step===38||step===41)&&menu.inert;
+const interactive=()=>!animation&&!(step===12&&introBeat===1)&&(step<=1||step>=12&&step<=33&&(step!==28||selected>=0)||step===38||step===41)&&menu.inert;
 function choose(e){
  if(animation||step!==11||!menu.inert)return null;
  const r=gl.domElement.getBoundingClientRect();
@@ -122,9 +141,10 @@ function tick(now){
  if(animation){
    const u=clamp((now-animation.at)/animation.duration);
    p=mix(animation.from,animation.to,ease(u));
+   if(animation.beatTo!==undefined)introBeat=mix(animation.beatFrom,animation.beatTo,ease(u));
    const restore=Math.exp(-delta*7);spin.x*=restore;spin.y*=restore;spin.z=mix(1,spin.z,restore);
    while(cues.length&&u>=cues[0][0]){const [,id,gain]=cues.shift();play(id,gain)}
-   if(u===1){p=step;animation=null;reset();if(step!==13)manualFit=fromFit=0}
+   if(u===1){p=step;if(animation.beatTo!==undefined)introBeat=animation.beatTo;animation=null;reset();if(step!==13)manualFit=fromFit=0}
  }
  heatMix=mix(heatMix,heatGoal,1-Math.exp(-delta*8));updateFilms();render(elapsed);requestAnimationFrame(tick);
 }

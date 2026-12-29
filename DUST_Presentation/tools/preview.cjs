@@ -14,6 +14,9 @@ try{
  const times=await page.evaluate('duration.map((d,i)=>i===0||i===42?4.3:i===14?3.35:d*.57)');
  const hold=times.map((_,i)=>i===41?18.3:i===0?1.48:i===42?2.28:i===28?2.75:i===38?8.45:.8);
  const names=await page.evaluate('sounds');
+ // Include the three presenter advances inside camera geometry.
+ const lensStops=[times[12],3.8,1.7,1.9];
+ times[12]=lensStops.reduce((a,b)=>a+b);
  let frame=0,events=[];
  const skipped=await page.evaluate('[...skipped]');
  for(let i=tail?41:0;i<43;i++){
@@ -21,14 +24,22 @@ try{
   if(i===41)for(let j=0;j<5;j++)events.push([frame/fps+times[i]+1.35+3.22*j,'inspect',.33]);
   events.push([frame/fps,names[i],i===0?.96:.71]);
   if(i===1)for(let delay of [1.13,1.53,1.94])events.push([frame/fps+delay,'shutter',.33]);
+  if(i===12)for(const [j,sfx] of ['inspect','turn','shutter'].entries())
+    events.push([frame/fps+lensStops.slice(0,j+1).reduce((a,b)=>a+b),sfx,.4]);
   if(i===14)for(const offset of [.98,1.65,2.31])events.push([frame/fps+offset,'select',.39]);
   if(i===20)events.push([frame/fps+.32,'team',.59]);
   if(i===38)for(let j=0;j<4;j++)events.push([frame/fps+times[i]+1.22+j*1.66,'select',.34]);
   let count=Math.round((times[i]+hold[i])*fps);
   console.log(i,frame);
   for(let k=0;k<count;k++){
-   let jpg=await page.evaluate(async ([i,u,t,settled])=>{
+   let jpg=await page.evaluate(async ([i,u,t,settled,stops])=>{
     step=i;p=i-1+Math.max(1e-6,ease(u));
+    if(i===12){
+     let remain=stops.reduce((a,b)=>a+b)+settled,j=0;
+     while(j<3&&remain>=stops[j])remain-=stops[j++];
+     const part=ease(remain/stops[j]);
+     p=j?12:11+Math.max(1e-6,part);introBeat=j?j-1+part:0
+    }
     if(i===41&&settled>=1.35){
       let offset=settled-1.35,member=Math.floor(offset/3.22);
       if(member<5){
@@ -48,7 +59,7 @@ try{
      })))
     }
     render(t);buf.drawImage(gl.domElement,0,0);buf.drawImage(ctx.canvas,0,0);return c.toDataURL('image/jpeg',.94).split(',')[1]
-   },[i,k/(fps*times[i]),frame/fps,k/fps-times[i]]);
+   },[i,k/(fps*times[i]),frame/fps,k/fps-times[i],lensStops]);
    if(!ff.stdin.write(Buffer.from(jpg,'base64')))await new Promise(ok=>ff.stdin.once('drain',ok));
    frame++;
   }
