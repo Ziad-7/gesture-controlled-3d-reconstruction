@@ -109,7 +109,7 @@ Completed models open automatically and stay in the object list across launches.
 
 ```bash
 python -m app                                   # upload studio and saved models
-python -m app --results results/models          # the seven finished models
+python -m app --results results/models          # the eight finished models
 python -m app --results results/jobs            # results of reconstruct(), newest first
 python -m app --object figurine                 # open this object first
 python -m app --gestures                        # control the view with your hand (webcam)
@@ -120,9 +120,9 @@ python -m app --listen 5005                     # also accept gesture commands o
 
 On Create, drag the figurine to rotate it, click or scrub the chapter strip, or click the hand to cycle gestures. During a build, a separate illustration follows the active reconstruction stage. It shows keypoints on two views of the figurine, matched pairs, rays converging on 3D points, a depth scan and a surface forming from triangles. The counters and elapsed time refer to your photos.
 
-Library lists the seven shared models in `results/models/` and saved imports. Press **F** to hide the side panels, **G** to enable the camera, or **Studio** to go back. The camera is off at launch by default. Older jobs in `results/jobs/` appear only if you explicitly select that folder.
+Library lists the eight shared models in `results/models/` and saved imports. Press **F** to hide the side panels, **G** to enable the camera, or **Studio** to go back. The camera is off at launch by default. Older jobs in `results/jobs/` appear only if you explicitly select that folder.
 
-Sample cards use local photos. The figurine and any DTU scans with source images open their shared models when available. The Shoes card uses 50 photos bundled in `data/objects/shoes/`. After a successful build, click the photo or **Open model** to reopen the latest result, including after a restart. Choose **Review** to rebuild from the sample photos. A set without a model opens for review and waits for **Build model**.
+Sample cards use local photos. The figurine and any DTU scans with source images open their shared models when available. The Shoes card opens the finished model in `results/models/shoes/` without a rebuild. You can also open it directly with `python -m app --object shoes`. The 50 source photos are bundled in `data/objects/shoes/`. After a successful build, click the photo or **Open model** to reopen the latest result, including after a restart. Choose **Review** to rebuild from the sample photos. A set without a model opens for review and waits for **Build model**.
 
 For a projector, `--scale 1.5` enlarges all text and panels together (0.8 to 2, default 1).
 
