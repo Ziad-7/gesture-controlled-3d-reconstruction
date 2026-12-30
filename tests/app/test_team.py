@@ -19,7 +19,10 @@ def test_team_mesh(name, tmp_path, monkeypatch):
     assert len(mesh.faces) and mesh.faces.min() >= 0 and mesh.faces.max() < len(mesh.vertices)
     extents = np.ptp(mesh.vertices, axis=0)
     assert (extents > 0).all()
-    assert extents[2] > 2.3 * extents[0]
+    # The five final busts have a shared chest crop and stand upright on Z.
+    assert 3.2 < extents[2] < 3.8
+    assert extents[2] > extents[1]
+    assert 0.8 < extents[2] / extents[0] < 1.3
     assert np.isclose(mesh.vertices[:, 2].min(), 0)
     assert np.ptp(mesh.colors, axis=0).min() > 0
 

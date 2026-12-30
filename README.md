@@ -62,6 +62,8 @@ gesture-controlled-3d-reconstruction/
 ├── data/              # Object photos, camera info and dataset splits
 ├── results/           # Matches, meshes, metrics and figures
 ├── docs/              # Method notes, capture guide and gesture guide
+├── figures/           # Final team GLBs and exporter
+├── DUST_Presentation/ # Offline presentation and PowerPoint deck
 ├── tests/             # app/ and reconstruction/ tests, plus R2, workflow and gesture tests
 ├── run_r1.py, run_r2.py, download_dataset.py   # command-line entry points
 ├── Run Viewer.cmd     # Windows launcher: 3D viewer with hand control
@@ -82,6 +84,12 @@ python -m reconstruction.surface run --data data/reconstruction/synthetic --out 
 ```
 
 The input format, method, metrics and results are described in [docs/r3-surface-reconstruction.md](docs/r3-surface-reconstruction.md). The latest synthetic report is [results/reconstruction/synthetic/report.md](results/reconstruction/synthetic/report.md).
+
+## Final project files
+
+- [Technical report](docs/Report.pdf) and [demo video](docs/Demo_Video.mp4)
+- [Team models](figures/) and [reconstruction library](results/models/)
+- Run **Run Viewer.cmd** for the app or **Run Gestures.cmd** for gesture recognition.
 
 ## DUST presentation
 

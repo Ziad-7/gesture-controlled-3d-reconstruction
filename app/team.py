@@ -114,7 +114,7 @@ class TeamGallery:
     @staticmethod
     @lru_cache(maxsize=len(MEMBERS))
     def load(name):
-        return read_studio_mesh(ASSETS / (name.lower() + ".ply"))
+        return read_studio_mesh(ASSETS / "busts" / (name.lower() + ".ply"))
 
     def enter(self, theme):
         ps.set_SSAA_factor(2)
@@ -124,7 +124,7 @@ class TeamGallery:
         ps.set_transparency_render_passes(1)
         self.fading = True
         for name in MEMBERS:
-            model = read_studio_mesh(ASSETS / "busts" / (name.lower() + ".ply"))
+            model = self.load(name)
             mesh = ps.register_surface_mesh(
                 name, model.vertices, model.faces, smooth_shade=True, material="clay", enabled=False
             )

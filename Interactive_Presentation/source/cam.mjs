@@ -1,6 +1,0 @@
-import { open, settle, URL0 } from './pw.mjs'; const { b, p } = await open(); await p.goto(URL0 + '#cameras'); await p.waitForFunction(() => window.__ready); await settle(p);
-await p.screenshot({ path: 'shots/c-1.jpg', type: 'jpeg', quality: 85 });
-for (const i of [7, 20]) { await p.evaluate((i) => __stage.onpick(i), i); await p.waitForTimeout(400); await settle(p); await p.screenshot({ path: `shots/c-${i}a.jpg`, type: 'jpeg', quality: 85 });
-  await p.evaluate(() => { const m = document.querySelector('#mix'); m.value = 50; m.dispatchEvent(new Event('input')); }); await p.screenshot({ path: `shots/c-${i}b.jpg`, type: 'jpeg', quality: 85 }); await p.evaluate(() => { const m = document.querySelector('#mix'); m.value = 0; m.dispatchEvent(new Event('input')); }); await p.screenshot({ path: `shots/c-${i}c.jpg`, type: 'jpeg', quality: 85 }); }
-await p.evaluate(() => { location.hash = 'surface'; }); await p.waitForTimeout(800); for (const v of [50, 140]) { await p.evaluate((v) => { const m = document.querySelector('#dev'); m.value = v; m.dispatchEvent(new Event('input')); }, v); await settle(p); await p.screenshot({ path: `shots/c-s${v}.jpg`, type: 'jpeg', quality: 85 }); }
-console.log(p.errs); await b.close();

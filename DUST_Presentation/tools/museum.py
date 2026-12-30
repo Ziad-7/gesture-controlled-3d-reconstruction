@@ -8,7 +8,7 @@ base=Path(__file__).resolve().parents[1]
 w=base/'work'
 root=base.parent
 out=base/'assets'
-report=fitz.open(root/'SUBMISSION/Report.pdf')
+report=fitz.open(root/'docs/Report.pdf')
 def pic(k):return Image.open(io.BytesIO(report.extract_image(k)['image'])).convert('RGB')
 def image(im,q=93):
     b=io.BytesIO()

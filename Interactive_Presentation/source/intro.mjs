@@ -1,1 +1,0 @@
-import { open, URL0 } from './pw.mjs'; const { b, p } = await open({ viewport: { width: 960, height: 540 } }); await p.goto(URL0, { waitUntil: 'commit' }); await p.waitForFunction(() => window.__stage?.active); for (const i of [0, 1, 2, 3]) { await p.waitForTimeout(i ? 650 : 250); await p.screenshot({ path: `shots/i-${i}.jpg`, type: 'jpeg', quality: 85 }); } await b.close();

@@ -69,3 +69,18 @@ data/objects/keyboard/masks/
 /results/uploads/
 /data/objects/upload-*/
 /results/screenshots/
+
+# Local portraits for other projects
+/figures/Seif.glb
+/figures/Gomaa.glb
+# Local capture, packaging and rehearsal files
+/SUBMISSION/
+/SUBMISSION.zip
+/.team/
+/.submission-experiment-draft/
+/concept_animations/
+/concept_posters/
+/Team slides/
+/DUST_Presentation/output/
+/DUST_Presentation/tmp/
+/DUST_Presentation/DUST-Mobile.html

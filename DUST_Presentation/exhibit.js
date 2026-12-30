@@ -86,7 +86,7 @@ const dense=mesh(denseGeo,shader(`
  tone=vec4(mix(vec3(1.,.41,.13),vec3(1.,.91,.76),n),(.32+n*.57)*phase*(1.-smoothstep(position.y-.12,position.y+.02,trim)));
  gl_PointSize=px*(1.7+n*2.5+2.*glow);
  }`,`varying vec4 tone;void main(){gl_FragColor=vec4(tone.rgb,tone.a*(1.-smoothstep(.2,.5,distance(gl_PointCoord,vec2(.5)))));}`,{amount:{value:0},trim:{value:0}},{depthWrite:false,transparent:true,blending:T.AdditiveBlending}),2,true);
-function resetExhibit(){for(const m of models)m.visible=false;dense.visible=false}
+function resetExhibit(){for(const m of models)m.visible=false;dense.visible=false;for(const m of figures.values())m.visible=false}
 function show(i,x,y,d,rx,ry,photo=1,alpha=1,grow=1,heat=0,roll=0,zoom=1){
  const obj=models[i];if(alpha<=0)return;
  obj.visible=true;
@@ -383,6 +383,7 @@ function teamPrint(i,x,y,h,opacity,progress){
  })
 }
 function resetAction(){
+ editionOpen=false;
  selected=-1;heatMix=heatGoal=0;portrait=-1;oldPortrait=-1;portraitMix=0;rot=0;mag=1;action=previous=2;startedAt=-10
 }
 function runHand(i){
@@ -397,6 +398,8 @@ function focusMember(i){
 }
 function extraKey(k){
  if(animation)return false;
+ if(step===41&&(k==='b'||editionOpen&&(k==='escape'||k==='0'))){toggleEditions();return true}
+ if(step===41&&editionOpen&&/^[1-5]$/.test(k))editionOpen=false;
  if(step===13&&/^[1-4]$/.test(k)){fromFit=fitAt();manualFit=+k-1;fitTime=time;play('turn',.65);return true}
  if(step===28&&/^[0-7]$/.test(k)){selectModel(+k-1);return true}
  if(step===28&&k==='h'){heatGoal=1-heatGoal;play('inspect');return true}
@@ -408,6 +411,7 @@ function extraKey(k){
 function extraClick(e){
  if(animation||!menu.inert)return false;
  const r=gl.domElement.getBoundingClientRect(),x=(e.clientX-r.left)*1920/r.width,y=(e.clientY-r.top)*1080/r.height;
+ if(step===41&&figureInput(x,y))return true;
  if(step===28){
   if(y>957&&x<445)return extraKey('h');
   if(selected>=0){if(y>960&&x>1250)return extraKey('0')}
@@ -573,7 +577,7 @@ function credits(t){
  for(let i=0;i<5;i++){
    const v=S(40+i*.097,40.61+i*.097,p),w=weight(i),x=mix(280+340*i,1335,w),y=mix(515,540,w);
    const opacity=v*(1-S(.1+i*.035,.66+i*.035,close))*(1-any+w);
-   places.push([x,opacity,v,w])
+   places.push([x,opacity,v,w,drawEdition(i,x,w,opacity,t)])
  }
  return ()=>{
   if(skipped.has(40))failScene(1,1-S(40,40.42,p));else viewerFrame(1-S(40,40.42,p));
@@ -582,17 +586,18 @@ function credits(t){
    label('1–5    SELECT A PORTRAIT',960,981,soft,'center',16)
   });
   creditsData.forEach(([name,job],i)=>{
-   const [x,v,progress,w]=places[i];
+   const [x,v,progress,w,sculpture]=places[i];
    const h=mix([440,335,400,309,441][i],Math.min(755,665*clamp(spin.z,.78,1.42)),w);
-   teamPrint(i,x,mix(520,540,w)+30*(1-progress),h,v,S(.04,.95,progress));
+   if(!sculpture)teamPrint(i,x,mix(520,540,w)+30*(1-progress),h,v,S(.04,.95,progress));
    layer(v*(1-any),()=>{
     shadow(x,762,143,.8);txt(name,x,801,26,white,600,'center',-.65);label(job.toUpperCase(),x,848,orange,'center',15,1)
    });
    layer(weight(i)*(1-close),()=>{
     showText(name,100,344,66);txt(job,104,441,38,amber,450,'left',-.8);
-    lines(contributions[i],104,565,28);label('SCROLL TO ZOOM    /    0 TO RETURN',105,868,soft)
+    lines(contributions[i],104,565,28);label((sculpture?'DRAG TO TURN    /    ':'')+'SCROLL TO ZOOM    /    0 TO RETURN',105,852,soft)
    })
   });
+  layer(enter*(1-close),editionMenu);
   if(close>.04){
    if(!letters)titleDust();
    layer(S(.04,.39,close)*(1-S(.8,1,close)),()=>{

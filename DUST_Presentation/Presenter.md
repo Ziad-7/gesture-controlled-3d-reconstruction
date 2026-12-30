@@ -84,4 +84,4 @@ Camera acquisition runs separately from rendering. Recognition took about 18 ms 
 
 ## 37–38 · Team and close
 
-Press 1–5 to introduce each member. These are Meshy Pro preview images. Press 0 to return. Open the app’s Team page for the rotatable Lite models. If you want a live demonstration, switch to the original viewer here and ask someone to find the same window using hand controls. Advance once more to close.
+Press 1–5 to introduce each member. Press B for the team archive, or select a member and press B to change only their figure. Press 0 to return. The marble portraits are Meshy Pro stills. Switch to the full-body video reconstructions or colored Meshy Lite busts to rotate them. The video reconstructions combine measured geometry with fitted surfaces. If you want a live demonstration, switch to the original viewer here and ask someone to find the same window using hand controls. Advance once more to close.
